@@ -34,7 +34,7 @@ A car workshop manual has a chapter "the car does not start". For each symptom i
 
 ### Real-world use case
 
-In a real team, a deployment fails at 17:55 on a Friday. The person on call does not guess. They run three commands in a fixed order, read the one line that names the cause, change one line of YAML, and apply it. Keeping the broken and the fixed files in a folder is also how teams write a "runbook" (a step-by-step note for a known failure), and it is how the Jenkins pipeline of [doc 16 section 6](16%20jenkins%20pipeline%20for%20the%20fastapi%20app_4.md#10-failure-handling-notifications-and-rollback) decides what to print when a deployment goes wrong.
+In a real team, a deployment fails at 17:55 on a Friday. The person on call does not guess. They run three commands in a fixed order, read the one line that names the cause, change one line of YAML, and apply it. Keeping the broken and the fixed files in a folder is also how teams write a "runbook" (a step-by-step note for a known failure), and it is how the Jenkins pipeline of [doc 16 section 6](16%20jenkins%20pipeline%20for%20the%20fastapi%20app_5.md#10-failure-handling-notifications-and-rollback) decides what to print when a deployment goes wrong.
 
 ### Technical deep dive
 
@@ -110,7 +110,7 @@ A hospital ward. The nurse's clipboard at the foot of each bed is `kubectl get`:
 
 ### Real-world use case
 
-A developer's day with the Accounts API: `kubectl get pods -n accounts-dev` to see if the new version is running, `kubectl logs deployment/accounts-api -n accounts-dev` to read an error, `kubectl port-forward` to open the API docs page from a laptop, `kubectl rollout undo` when the new version is bad. The Jenkins pipeline of [doc 16 section 5](16%20jenkins%20pipeline%20for%20the%20fastapi%20app_3.md#9-pushing-to-artifactory-and-deploying-to-kubernetes) uses the same commands, run by a robot.
+A developer's day with the Accounts API: `kubectl get pods -n accounts-dev` to see if the new version is running, `kubectl logs deployment/accounts-api -n accounts-dev` to read an error, `kubectl port-forward` to open the API docs page from a laptop, `kubectl rollout undo` when the new version is bad. The Jenkins pipeline of [doc 16 section 5](16%20jenkins%20pipeline%20for%20the%20fastapi%20app_5.md#9-pushing-to-artifactory-and-deploying-to-kubernetes) uses the same commands, run by a robot.
 
 ### Technical deep dive
 
@@ -318,7 +318,7 @@ If you don't see a command prompt, try pressing enter.
 | `kubectl rollout undo deployment/accounts-api` | goes back to the previous revision |
 | `kubectl rollout restart deployment/accounts-api` | replaces every Pod again with the same template (picks up a changed ConfigMap) |
 | `kubectl scale deployment/accounts-api --replicas=4` | changes the number of copies |
-| `kubectl set image deployment/accounts-api accounts-api=IMAGE:TAG` | changes the image; this is what the pipeline runs ([doc 16 section 9](16%20jenkins%20pipeline%20for%20the%20fastapi%20app_3.md#9-pushing-to-artifactory-and-deploying-to-kubernetes)) |
+| `kubectl set image deployment/accounts-api accounts-api=IMAGE:TAG` | changes the image; this is what the pipeline runs ([doc 16 section 9](16%20jenkins%20pipeline%20for%20the%20fastapi%20app_5.md#9-pushing-to-artifactory-and-deploying-to-kubernetes)) |
 | `kubectl delete pod X` | removes a Pod; its ReplicaSet makes a new one ([doc 09 section 4](09%20pods%20and%20deployments_2.md#4-replicasets-keeping-n-copies-alive)) |
 | `kubectl label`, `kubectl annotate`, `kubectl edit`, `kubectl patch` | quick changes to a live object, which the next `apply` may overwrite |
 
@@ -334,7 +334,7 @@ deployment "nginx-deployment" successfully rolled out
 
 *sample from https://kubernetes.io/docs/tasks/run-application/update-deployment-rolling/ , not run here.*
 
-**How to read this output.** A rolling update ([doc 09 section 6](09%20pods%20and%20deployments_3.md#6-rollouts-and-rollbacks-maxsurge-maxunavailable-and-history)) starts new Pods and stops old ones in steps. Each line is one moment: "1 out of 2 new replicas have been updated" (one new Pod is ready, one to go), then "1 old replicas are pending termination" (all new ones are ready, the last old one is shutting down), then the last line, which is also the exit code 0 of the command. If the rollout never finishes (a Pod that never becomes ready), the command waits until `progressDeadlineSeconds` (600 seconds by default) and then ends with an error and a non-zero exit code. That non-zero code is what makes a pipeline stage fail ([doc 16 section 10](16%20jenkins%20pipeline%20for%20the%20fastapi%20app_4.md#10-failure-handling-notifications-and-rollback)).
+**How to read this output.** A rolling update ([doc 09 section 6](09%20pods%20and%20deployments_3.md#6-rollouts-and-rollbacks-maxsurge-maxunavailable-and-history)) starts new Pods and stops old ones in steps. Each line is one moment: "1 out of 2 new replicas have been updated" (one new Pod is ready, one to go), then "1 old replicas are pending termination" (all new ones are ready, the last old one is shutting down), then the last line, which is also the exit code 0 of the command. If the rollout never finishes (a Pod that never becomes ready), the command waits until `progressDeadlineSeconds` (600 seconds by default) and then ends with an error and a non-zero exit code. That non-zero code is what makes a pipeline stage fail ([doc 16 section 10](16%20jenkins%20pipeline%20for%20the%20fastapi%20app_5.md#10-failure-handling-notifications-and-rollback)).
 
 **8. `top`, `auth can-i`.** `kubectl top pod` and `kubectl top node` show **current** CPU and memory use; they need the metrics-server add-on in the cluster ([doc 13 section 4](13%20kubernetes%20for%20the%20fastapi%20app_2.md#4-scaling-replicas-and-the-horizontal-pod-autoscaler) needs it too). Memory is shown in bytes or `Mi`, CPU in `m` (millicores, a thousandth of a core). The documentation shows a Pod using about 150 MiB:
 
@@ -486,7 +486,7 @@ The helper in full (path `kubernetes/troubleshooting/tools/kubeconfig_check.py`)
 | `kubectl --context prod get pods` | one command against another context, the file unchanged |
 | `kubectl get pods --kubeconfig ./other-config` | use another file for one command |
 
-**4. Safer habits.** Show the context in the prompt; use `--context` and `-n` explicitly in scripts (the pipeline of [doc 16 section 9](16%20jenkins%20pipeline%20for%20the%20fastapi%20app_3.md#9-pushing-to-artifactory-and-deploying-to-kubernetes) does); keep production credentials read-only for humans ([doc 13 section 6](13%20kubernetes%20for%20the%20fastapi%20app_3.md#6-rbac-basics-roles-role-bindings-and-service-accounts)); check `kubectl config current-context` before any `delete`, `apply` or `rollout undo`.
+**4. Safer habits.** Show the context in the prompt; use `--context` and `-n` explicitly in scripts (the pipeline of [doc 16 section 9](16%20jenkins%20pipeline%20for%20the%20fastapi%20app_5.md#9-pushing-to-artifactory-and-deploying-to-kubernetes) does); keep production credentials read-only for humans ([doc 13 section 6](13%20kubernetes%20for%20the%20fastapi%20app_3.md#6-rbac-basics-roles-role-bindings-and-service-accounts)); check `kubectl config current-context` before any `delete`, `apply` or `rollout undo`.
 
 ### Connecting back
 

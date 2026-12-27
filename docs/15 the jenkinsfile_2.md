@@ -27,7 +27,7 @@ A recipe's verbs: chop, boil, stir, taste. `sh` is "do this on the stove" and te
 
 ### Real-world use case
 
-In the Accounts API pipeline of [doc 16](16%20jenkins%20pipeline%20for%20the%20fastapi%20app_4.md#11-the-full-jenkinsfile-line-by-line) the verbs are: `sh` to run `pytest` and `docker build`; `junit` to publish the test report so the Jenkins page shows which tests failed; `archiveArtifacts` to keep the wheel and the report with the build; `stash` to hand the built files from a stage on one agent to a stage on another.
+In the Accounts API pipeline of [doc 16](16%20jenkins%20pipeline%20for%20the%20fastapi%20app_7.md#12-the-full-jenkinsfile-line-by-line) the verbs are: `sh` to run `pytest` and `docker build`; `junit` to publish the test report so the Jenkins page shows which tests failed; `archiveArtifacts` to keep the wheel and the report with the build; `stash` to hand the built files from a stage on one agent to a stage on another.
 
 ### Technical deep dive
 
@@ -246,7 +246,7 @@ After a dinner party the host does a list of jobs: always switch off the oven; i
 
 ### Real-world use case
 
-The pipeline of [doc 16](16%20jenkins%20pipeline%20for%20the%20fastapi%20app_4.md#11-the-full-jenkinsfile-line-by-line) uses `post { always { ... } }` to publish test results and remove the temporary containers even when the tests failed, and `post { failure { ... } }` to tell the team. A team that keeps old workspaces on its agents adds `post { cleanup { ... } }` to wipe the workspace after everything else is done.
+The pipeline of [doc 16](16%20jenkins%20pipeline%20for%20the%20fastapi%20app_7.md#12-the-full-jenkinsfile-line-by-line) uses `post { always { ... } }` to publish test results and remove the temporary containers even when the tests failed, and `post { failure { ... } }` to tell the team. A team that keeps old workspaces on its agents adds `post { cleanup { ... } }` to wipe the workspace after everything else is done.
 
 ### Technical deep dive
 

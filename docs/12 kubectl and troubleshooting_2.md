@@ -28,7 +28,7 @@ Ordering a part from a warehouse by its catalogue number. If you write a number 
 
 ### Real-world use case
 
-The pipeline of [doc 16 section 5](16%20jenkins%20pipeline%20for%20the%20fastapi%20app_3.md#9-pushing-to-artifactory-and-deploying-to-kubernetes) builds `accounts-api:42-3f9c1ab`, pushes it to `artifactory.example.com/docker-virtual/`, then tells the cluster to use that tag. If the push step failed silently, or the tag in the deployment file has a typo, or the cluster has no pull credentials for the private repository ([doc 18 section 2](18%20artifactory%20with%20docker%20pip%20and%20jenkins_1.md#2-docker-login-tag-push-and-pull-against-artifactory)), the new Pods sit in `ImagePullBackOff` while the old Pods keep serving, because the rolling update ([doc 09 section 6](09%20pods%20and%20deployments_3.md#6-rollouts-and-rollbacks-maxsurge-maxunavailable-and-history)) does not remove an old Pod until a new one is ready. The release is stuck, not down.
+The pipeline of [doc 16 section 5](16%20jenkins%20pipeline%20for%20the%20fastapi%20app_5.md#9-pushing-to-artifactory-and-deploying-to-kubernetes) builds `accounts-api:42-3f9c1ab`, pushes it to `artifactory.example.com/docker-virtual/`, then tells the cluster to use that tag. If the push step failed silently, or the tag in the deployment file has a typo, or the cluster has no pull credentials for the private repository ([doc 18 section 2](18%20artifactory%20with%20docker%20pip%20and%20jenkins_1.md#2-docker-login-tag-push-and-pull-against-artifactory)), the new Pods sit in `ImagePullBackOff` while the old Pods keep serving, because the rolling update ([doc 09 section 6](09%20pods%20and%20deployments_3.md#6-rollouts-and-rollbacks-maxsurge-maxunavailable-and-history)) does not remove an old Pod until a new one is ready. The release is stuck, not down.
 
 ### Technical deep dive
 
@@ -204,7 +204,7 @@ The stand-in registry in full (path `kubernetes/troubleshooting/tools/stub_regis
 
 | what the `Failed` event ends with | cause | fix |
 |---|---|---|
-| `not found`, `manifest unknown` | the **tag** does not exist in that repository (typo, or the pipeline never pushed it) | correct the tag, or push the image ([doc 16 section 9](16%20jenkins%20pipeline%20for%20the%20fastapi%20app_3.md#9-pushing-to-artifactory-and-deploying-to-kubernetes)) |
+| `not found`, `manifest unknown` | the **tag** does not exist in that repository (typo, or the pipeline never pushed it) | correct the tag, or push the image ([doc 16 section 9](16%20jenkins%20pipeline%20for%20the%20fastapi%20app_5.md#9-pushing-to-artifactory-and-deploying-to-kubernetes)) |
 | `repository ... does not exist`, `pull access denied` | the **name** is wrong, or the repository is private and the node has no credentials | correct the name; create a pull secret |
 | `unauthorized`, `denied: requested access to the resource is denied` | the login was refused (wrong or expired token) | refresh the secret |
 | `no such host`, `i/o timeout`, `connection refused` | the node cannot reach the registry (network, proxy, firewall) | fix the network from the **node**, not from your laptop |

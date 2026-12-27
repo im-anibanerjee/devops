@@ -26,7 +26,7 @@ A new employee's welcome pack: a leaflet with the opening hours and the wi-fi na
 
 ### Real-world use case
 
-The same image has to run in dev and in prod with different settings: a short token lifetime in dev for testing, a different signing key in prod, a different database. The image is built once ([doc 16 section 6](16%20jenkins%20pipeline%20for%20the%20fastapi%20app_2.md#6-building-the-docker-image-and-tagging-it)); the differences are only in the ConfigMap and the Secret of each namespace ([section 5](13%20kubernetes%20for%20the%20fastapi%20app_3.md#5-namespaces-for-dev-and-prod)). The image never contains a password, so the registry never holds one either.
+The same image has to run in dev and in prod with different settings: a short token lifetime in dev for testing, a different signing key in prod, a different database. The image is built once ([doc 16 section 6](16%20jenkins%20pipeline%20for%20the%20fastapi%20app_3.md#6-building-the-docker-image-and-tagging-it)); the differences are only in the ConfigMap and the Secret of each namespace ([section 5](13%20kubernetes%20for%20the%20fastapi%20app_3.md#5-namespaces-for-dev-and-prod)). The image never contains a password, so the registry never holds one either.
 
 ### Technical deep dive — two files, one real settings class, and the limits of a Secret
 

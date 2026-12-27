@@ -26,7 +26,7 @@ A kitchen on a busy evening. The dessert is only made **when** it is a weekend (
 
 ### Real-world use case
 
-The Accounts API pipeline runs the unit tests, the lint and the documentation build in parallel (the wait is the slowest of the three, not their sum), deploys to `accounts-dev` on every `main` or `release-*` branch, and before the deploy to `accounts-prod` asks a named person to approve, with a timeout so the question does not wait for ever. Doc 16 uses `when` and `input` ([doc 16](16%20jenkins%20pipeline%20for%20the%20fastapi%20app_4.md#11-the-full-jenkinsfile-line-by-line)).
+The Accounts API pipeline runs the unit tests, the lint and the documentation build in parallel (the wait is the slowest of the three, not their sum), deploys to `accounts-dev` on every `main` or `release-*` branch, and before the deploy to `accounts-prod` asks a named person to approve, with a timeout so the question does not wait for ever. Doc 16 uses `when` and `input` ([doc 16](16%20jenkins%20pipeline%20for%20the%20fastapi%20app_7.md#12-the-full-jenkinsfile-line-by-line)).
 
 ### Technical deep dive
 
@@ -428,7 +428,7 @@ A hotel safe. Guests do not carry the master key; the desk hands a guest a key c
 
 ### Real-world use case
 
-The pipeline of [doc 16](16%20jenkins%20pipeline%20for%20the%20fastapi%20app_4.md#11-the-full-jenkinsfile-line-by-line) logs in to Artifactory to push the image, and uses a kubeconfig file to deploy. The registry password, the Artifactory token and the kubeconfig live as credentials `registry-creds`, `kubeconfig-file` and `kubeconfig-prod-file`; the Jenkinsfile has none of their values. A developer who prints the password by mistake sees `****`; a developer who runs a build of a pull request from a stranger must not be able to use them at all ([doc 14 section 8](14%20cicd%20and%20jenkins%20architecture_3.md#8-security-basics-users-permissions-and-keeping-builds-off-the-controller)).
+The pipeline of [doc 16](16%20jenkins%20pipeline%20for%20the%20fastapi%20app_7.md#12-the-full-jenkinsfile-line-by-line) logs in to Artifactory to push the image, and uses a kubeconfig file to deploy. The registry password, the Artifactory token and the kubeconfig live as credentials `registry-creds`, `kubeconfig-file` and `kubeconfig-prod-file`; the Jenkinsfile has none of their values. A developer who prints the password by mistake sees `****`; a developer who runs a build of a pull request from a stranger must not be able to use them at all ([doc 14 section 8](14%20cicd%20and%20jenkins%20architecture_3.md#8-security-basics-users-permissions-and-keeping-builds-off-the-controller)).
 
 ### Technical deep dive
 
@@ -440,10 +440,10 @@ The pipeline of [doc 16](16%20jenkins%20pipeline%20for%20the%20fastapi%20app_4.m
 
 | id | kind | used for | the doc that uses it |
 |---|---|---|---|
-| `registry-creds` | username and password | log in to the registry (Artifactory) to push the image | this doc, [doc 16](16%20jenkins%20pipeline%20for%20the%20fastapi%20app_3.md#9-pushing-to-artifactory-and-deploying-to-kubernetes) |
+| `registry-creds` | username and password | log in to the registry (Artifactory) to push the image | this doc, [doc 16](16%20jenkins%20pipeline%20for%20the%20fastapi%20app_5.md#9-pushing-to-artifactory-and-deploying-to-kubernetes) |
 | `api-token` | secret text | a token for an HTTP call | this doc |
-| `kubeconfig-file` | secret file | the kubeconfig of the `jenkins-deployer` ServiceAccount for `accounts-dev` ([doc 13](13%20kubernetes%20for%20the%20fastapi%20app_3.md#6-rbac-basics-roles-role-bindings-and-service-accounts)) | [doc 16](16%20jenkins%20pipeline%20for%20the%20fastapi%20app_4.md#11-the-full-jenkinsfile-line-by-line) |
-| `kubeconfig-prod-file` | secret file | the same for `accounts-prod` | [doc 16](16%20jenkins%20pipeline%20for%20the%20fastapi%20app_4.md#11-the-full-jenkinsfile-line-by-line) |
+| `kubeconfig-file` | secret file | the kubeconfig of the `jenkins-deployer` ServiceAccount for `accounts-dev` ([doc 13](13%20kubernetes%20for%20the%20fastapi%20app_3.md#6-rbac-basics-roles-role-bindings-and-service-accounts)) | [doc 16](16%20jenkins%20pipeline%20for%20the%20fastapi%20app_7.md#12-the-full-jenkinsfile-line-by-line) |
+| `kubeconfig-prod-file` | secret file | the same for `accounts-prod` | [doc 16](16%20jenkins%20pipeline%20for%20the%20fastapi%20app_7.md#12-the-full-jenkinsfile-line-by-line) |
 | `git-https` | username and password | clone the repository | [doc 16](16%20jenkins%20pipeline%20for%20the%20fastapi%20app_1.md#4-checkout-the-image-tag-and-install) |
 
 The kinds Jenkins offers are listed in [doc 14 section 4](14%20cicd%20and%20jenkins%20architecture_2.md#4-jobs-against-pipelines-plugins-credentials-and-the-workspace) (secret text, username and password, secret file, SSH key with a private key, certificate, Docker host certificate).

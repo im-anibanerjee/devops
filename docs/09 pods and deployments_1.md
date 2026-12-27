@@ -36,7 +36,7 @@ The Kubernetes shelf started in doc 08 with one book (a Pod). This doc adds the 
 
 ### Real-world use case
 
-In a real repository the Deployment file is the most edited Kubernetes file: a pipeline changes its image line on every release ([doc 16 section 9](16%20jenkins%20pipeline%20for%20the%20fastapi%20app_3.md#9-pushing-to-artifactory-and-deploying-to-kubernetes)), a developer changes its replicas or limits, a reviewer reads the diff. Knowing exactly what each block of it does is the difference between editing it with confidence and copying it from a blog.
+In a real repository the Deployment file is the most edited Kubernetes file: a pipeline changes its image line on every release ([doc 16 section 9](16%20jenkins%20pipeline%20for%20the%20fastapi%20app_5.md#9-pushing-to-artifactory-and-deploying-to-kubernetes)), a developer changes its replicas or limits, a reviewer reads the diff. Knowing exactly what each block of it does is the difference between editing it with confidence and copying it from a blog.
 
 ### Technical deep dive
 

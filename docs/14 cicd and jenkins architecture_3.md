@@ -357,7 +357,7 @@ Where a page was only seen as a search excerpt, the doc used only the sentences 
 
 ### Connecting back
 
-The simple version said "what was run, what stood in, what is copied, what was not touched". The four tables are those four lists. The one fact to remember: **no Jenkins ran; everything else that could run, did.** [Doc 15 section 12](15%20the%20jenkinsfile_5.md#12-how-the-output-in-this-doc-was-actually-captured) and [doc 16](16%20jenkins%20pipeline%20for%20the%20fastapi%20app_5.md#12-how-the-output-in-this-doc-was-actually-captured) list their own runs in the same four parts.
+The simple version said "what was run, what stood in, what is copied, what was not touched". The four tables are those four lists. The one fact to remember: **no Jenkins ran; everything else that could run, did.** [Doc 15 section 12](15%20the%20jenkinsfile_5.md#12-how-the-output-in-this-doc-was-actually-captured) and [doc 16](16%20jenkins%20pipeline%20for%20the%20fastapi%20app_7.md#13-how-the-output-in-this-doc-was-actually-captured) list their own runs in the same four parts.
 
 ---
 

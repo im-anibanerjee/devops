@@ -25,7 +25,7 @@ A form letter. The plain files are one finished letter, "Dear Mr. Smith, your ap
 
 ### Real-world use case
 
-The pipeline of [doc 16](16%20jenkins%20pipeline%20for%20the%20fastapi%20app_3.md#9-pushing-to-artifactory-and-deploying-to-kubernetes) calls `helm upgrade --install` once per environment. A change of the memory limit for prod is a two-line edit in `values-prod.yaml`, not a search through eleven files; a new setting of the app is one line in `config:` of `values.yaml`; a new environment is a new small values file. Reviewers of a change see a values diff, which is short and says what changed on purpose.
+The pipeline of [doc 16](16%20jenkins%20pipeline%20for%20the%20fastapi%20app_5.md#9-pushing-to-artifactory-and-deploying-to-kubernetes) calls `helm upgrade --install` once per environment. A change of the memory limit for prod is a two-line edit in `values-prod.yaml`, not a search through eleven files; a new setting of the app is one line in `config:` of `values.yaml`; a new environment is a new small values file. Reviewers of a change see a values diff, which is short and says what changed on purpose.
 
 ### Technical deep dive — every file of the chart, then the proof that it equals the plain files
 

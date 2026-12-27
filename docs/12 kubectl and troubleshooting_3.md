@@ -28,7 +28,7 @@ A shop assistant at the door asks "are you ready?" of each new cashier, by point
 
 ### Real-world use case
 
-During a rolling update ([doc 09 section 6](09%20pods%20and%20deployments_3.md#6-rollouts-and-rollbacks-maxsurge-maxunavailable-and-history)) the new Pods must become ready before the old Pods are removed. If the new version's probe cannot succeed (it asks for `/health` and the app only has `/docs`), the new Pods stay at `0/1`. With `maxUnavailable: 0` the old Pods keep serving, so users see nothing; the pipeline's `kubectl rollout status` waits and then fails after the progress deadline, and a good pipeline then runs `rollout undo` ([doc 16 section 10](16%20jenkins%20pipeline%20for%20the%20fastapi%20app_4.md#10-failure-handling-notifications-and-rollback)).
+During a rolling update ([doc 09 section 6](09%20pods%20and%20deployments_3.md#6-rollouts-and-rollbacks-maxsurge-maxunavailable-and-history)) the new Pods must become ready before the old Pods are removed. If the new version's probe cannot succeed (it asks for `/health` and the app only has `/docs`), the new Pods stay at `0/1`. With `maxUnavailable: 0` the old Pods keep serving, so users see nothing; the pipeline's `kubectl rollout status` waits and then fails after the progress deadline, and a good pipeline then runs `rollout undo` ([doc 16 section 10](16%20jenkins%20pipeline%20for%20the%20fastapi%20app_5.md#10-failure-handling-notifications-and-rollback)).
 
 ### Technical deep dive
 

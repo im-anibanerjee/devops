@@ -28,7 +28,7 @@ An office building with one floor per team. Floor 2 and floor 3 both have a "mee
 
 ### Real-world use case
 
-The series uses two namespaces, `accounts-dev` and `accounts-prod`: the same manifests apply to both ([doc 13](13%20kubernetes%20for%20the%20fastapi%20app_3.md#5-namespaces-for-dev-and-prod)), and the pipeline deploys to dev first and prod after approval ([doc 16](16%20jenkins%20pipeline%20for%20the%20fastapi%20app_4.md#11-the-full-jenkinsfile-line-by-line)). On a shared company cluster, namespaces are also how teams are given their own space, quota and permissions. And the most expensive mistake of a beginner is running `kubectl delete` while the current context points at production: the habit of checking `kubectl config current-context` first is worth building on day one.
+The series uses two namespaces, `accounts-dev` and `accounts-prod`: the same manifests apply to both ([doc 13](13%20kubernetes%20for%20the%20fastapi%20app_3.md#5-namespaces-for-dev-and-prod)), and the pipeline deploys to dev first and prod after approval ([doc 16](16%20jenkins%20pipeline%20for%20the%20fastapi%20app_7.md#12-the-full-jenkinsfile-line-by-line)). On a shared company cluster, namespaces are also how teams are given their own space, quota and permissions. And the most expensive mistake of a beginner is running `kubectl delete` while the current context points at production: the habit of checking `kubectl config current-context` first is worth building on day one.
 
 ### Technical deep dive
 
@@ -150,7 +150,7 @@ Switched to context "company-prod".
 
 **How to read this output:** the `*` in the `CURRENT` column marks the context in use. `NAME` is the context's name, `CLUSTER` and `AUTHINFO` (the kubeconfig's word for a user) say which entries it combines, and `NAMESPACE` is its default room. `kubectl config current-context` prints only the name. `kubectl config use-context company-prod` moves the pointer and says so. The habit to build: run `kubectl config current-context` before any `delete`, `apply` or `scale`. To change only the default namespace of the current context: `kubectl config set-context --current --namespace=accounts-dev`. Doc 12 returns to this as a troubleshooting question ([doc 12, which cluster am I on?](12%20kubectl%20and%20troubleshooting_1.md#3-kubeconfig-and-contexts-which-cluster-am-i-talking-to)).
 
-**9. Keep the file safe.** The kubeconfig of a real cluster contains a key or a token that gives its holder your rights. It is a secret like a password: never commit it, never paste it into chat, and give a pipeline its own limited user instead of yours ([doc 16](16%20jenkins%20pipeline%20for%20the%20fastapi%20app_4.md#11-the-full-jenkinsfile-line-by-line), [doc 13](13%20kubernetes%20for%20the%20fastapi%20app_3.md#6-rbac-basics-roles-role-bindings-and-service-accounts)).
+**9. Keep the file safe.** The kubeconfig of a real cluster contains a key or a token that gives its holder your rights. It is a secret like a password: never commit it, never paste it into chat, and give a pipeline its own limited user instead of yours ([doc 16](16%20jenkins%20pipeline%20for%20the%20fastapi%20app_7.md#12-the-full-jenkinsfile-line-by-line), [doc 13](13%20kubernetes%20for%20the%20fastapi%20app_3.md#6-rbac-basics-roles-role-bindings-and-service-accounts)).
 
 ### Connecting back
 
