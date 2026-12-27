@@ -1,0 +1,23 @@
+# stand-in base image pybase:2, the real project line is: FROM python:3.13-slim AS builder
+FROM pybase:2 AS builder
+WORKDIR /build
+# requirements first so this layer is cached until requirements change
+COPY requirements.txt .
+# wheels folder replaces the download from pypi, used because the build had no internet
+COPY wheels /wheels
+# install into a separate folder, the real project line is: RUN pip install --prefix=/install -r requirements.txt
+RUN python3 /wheels/pip-26.3.1-py3-none-any.whl/pip install --no-index --find-links /wheels --target /install -r requirements.txt
+
+# final image starts clean, nothing from the builder except /install
+FROM pybase:2
+ENV PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1
+WORKDIR /code
+COPY --from=builder /install /usr/local/lib/python3.13/site-packages
+# app code last, it changes most often
+COPY app ./app
+EXPOSE 8000
+HEALTHCHECK --interval=10s --timeout=3s --start-period=5s --retries=3 \
+  CMD ["python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/docs', timeout=2)"]
+# exec form so uvicorn is process 1 and receives SIGTERM
+CMD ["python3", "-m", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
