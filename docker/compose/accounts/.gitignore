@@ -1,3 +1,0 @@
-# real values never go into git
-.env
-secrets/*.txt

@@ -1,5 +1,0 @@
-services:
-  web:
-    ports: !override
-      - "127.0.0.1:20412:8000"
-    volumes: !reset []

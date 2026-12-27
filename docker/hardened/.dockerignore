@@ -1,9 +1,0 @@
-.env
-*.log
-__pycache__/
-*.pyc
-tests/
-Dockerfile*
-compose*.yaml
-secrets/
-.dockerignore
