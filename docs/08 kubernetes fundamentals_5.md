@@ -4,16 +4,17 @@
 
 Every command in [section 10](#10-a-local-cluster-for-learning-kind-minikube-and-docker-desktop) is **for you to run**. Their outputs are labelled documentation samples (the machine that wrote this doc has no `kubectl` and no cluster), each with its source.
 
-This is part 5 of 5. It covers [section 10](#10-a-local-cluster-for-learning-kind-minikube-and-docker-desktop), [section 11](#11-how-the-output-in-this-doc-was-actually-captured) and [section 12](#12-interview-questions-and-practice-questions). Doc 09 starts from here: its first command is `kubectl apply` of the Accounts API Deployment on the cluster you create below ([doc 09 section 9](09%20pods%20and%20deployments_5.md#9-the-deployment-manifest-for-the-accounts-api)).
+This is part 5 of 5. It covers [section 10](#10-a-local-cluster-for-learning-kind-minikube-and-docker-desktop), [section 12](#12-how-the-output-in-this-doc-was-actually-captured) and [section 13](#13-interview-questions-and-practice-questions). Doc 09 starts from here: its first command is `kubectl apply` of the Accounts API Deployment on the cluster you create below ([doc 09 section 9](09%20pods%20and%20deployments_5.md#9-the-deployment-manifest-for-the-accounts-api)).
 
 **Common questions about this part, and where each one is answered:**
 
 - What are kind, minikube and Docker Desktop's Kubernetes, and which should I use? → [section 10](#10-a-local-cluster-for-learning-kind-minikube-and-docker-desktop)
 - How do I install them on Windows, and what do I run first? → [section 10](#10-a-local-cluster-for-learning-kind-minikube-and-docker-desktop)
 - How do I get my own image `accounts-api:1.0` into a local cluster? → [section 10](#10-a-local-cluster-for-learning-kind-minikube-and-docker-desktop)
-- Which parts of doc 08 were real, which were simulations, which were samples, and what could not be obtained here? → [section 11](#11-how-the-output-in-this-doc-was-actually-captured)
-- What are the interview questions on Kubernetes fundamentals? → [section 12](#12-interview-questions-and-practice-questions)
-- What does the practice file contain? → [section 12](#12-interview-questions-and-practice-questions)
+- Which parts of doc 08 were real, which were simulations, which were samples, and what could not be obtained here? → [section 12](#12-how-the-output-in-this-doc-was-actually-captured)
+- What are the interview questions on Kubernetes fundamentals? → [section 13](#13-interview-questions-and-practice-questions)
+- What does the practice file contain? → [section 13](#13-interview-questions-and-practice-questions)
+- Where is every helper file of this doc shown in full, line by line? → [section 11](#11-every-helper-file-of-this-doc-in-full)
 
 ---
 
@@ -174,7 +175,179 @@ The simple version said three tools give you a real small cluster on a laptop. T
 
 ---
 
-## 11. How the output in this doc was actually captured
+## 11. Every helper file of this doc, in full
+
+### Simple version
+
+Five small files of `kubernetes/basics/` were used as test material and were only shown in pieces: one Python file that lists which `apiVersion` each everyday kind uses (`api_versions.py`), and four deliberately broken manifests (`bad-missing-selector.yaml`, `bad-unknown-field.yaml`, `bad-apiversion.yaml`, `bad-unquoted-label.yaml`) used to show what the schema checker catches. This section shows each one complete and explains every line. None of them is meant to be sent to a cluster; the four broken ones are broken **on purpose**. The other files of the folder are shown in full in the sections that use them.
+
+### Real-life example
+
+A driving teacher keeps a set of forms with one planted mistake each (a missing signature, a made-up box, an old form number, a date written as a number) to see whether the examiner catches them. The four broken manifests are those forms. The Python file is the teacher's table of which form number each kind of paperwork uses today.
+
+### Real-world use case
+
+Pipelines that check Kubernetes files before applying them keep a few known-bad files as tests of the checker itself: if the checker stops complaining about them, the checker is broken. And a table of `apiVersion` values saves real time, because writing the wrong one is a frequent first error.
+
+### Technical deep dive
+
+All five files are in `kubernetes/basics/` ([section 1](08%20kubernetes%20fundamentals_1.md#1-what-doc-08-adds-and-where-it-lives-the-folder-after-doc-08)); lines are counted from 1 at the top of each file. The checker used on the four YAML files is the schema validator introduced in [section 9](08%20kubernetes%20fundamentals_4.md#9-reading-the-api-api-resources-explain-and-schema-validation) (`kubernetes-validate`, run against Kubernetes 1.34 and 1.37; no cluster was used).
+
+**1. `kubernetes/basics/api_versions.py` prints the `apiVersion` of everyday kinds, read from the real schema.** Used in [section 6](08%20kubernetes%20fundamentals_3.md#6-objects-and-yaml-apiversion-kind-metadata-spec-and-status). It needs the Python package `kubernetes-validate`, which carries a copy of the Kubernetes API schema.
+
+```
+# lists the apiVersion of everyday kinds, read from the real api schema bundled in kubernetes-validate (Kubernetes 1.34)
+import json, os, kubernetes_validate
+base = os.path.join(os.path.dirname(kubernetes_validate.__file__), "kubernetes-json-schema", "v1.34.0-local")
+defs = json.load(open(os.path.join(base, "_definitions.json")))["$defs"]
+want = ["Pod", "Service", "ConfigMap", "Secret", "Namespace", "ServiceAccount", "PersistentVolumeClaim", "Deployment", "ReplicaSet",
+        "StatefulSet", "DaemonSet", "Job", "CronJob", "Ingress", "NetworkPolicy", "HorizontalPodAutoscaler", "Role", "RoleBinding"]
+found = {}
+for d in defs.values():
+    for gvk in d.get("x-kubernetes-group-version-kind", []):
+        if gvk["kind"] in want:
+            api = gvk["version"] if gvk["group"] == "" else gvk["group"] + "/" + gvk["version"]
+            found.setdefault(gvk["kind"], set()).add(api)
+print(f"{'kind':26} apiVersion")
+for k in want:
+    print(f"{k:26} {', '.join(sorted(found.get(k, [])))}")
+```
+
+**What each line does:**
+
+- Line 1 is a comment: the table is read from the real API schema bundled in `kubernetes-validate`, for Kubernetes 1.34.
+- Line 2 imports `json`, `os` and the validator package itself (only to find where it is installed).
+- Line 3 builds the path of the folder with the 1.34 schema files, next to the installed package.
+- Line 4 loads the file `_definitions.json` and takes its `$defs`: one entry for every type the API knows.
+- Lines 5 and 6 list the eighteen kinds to look up: Pod, Service, ConfigMap, Secret, Namespace, ServiceAccount, PersistentVolumeClaim, Deployment, ReplicaSet, StatefulSet, DaemonSet, Job, CronJob, Ingress, NetworkPolicy, HorizontalPodAutoscaler, Role and RoleBinding.
+- Line 7 makes an empty table of what is found.
+- Lines 8 and 9 go through every definition and every group-version-kind it declares (the schema key `x-kubernetes-group-version-kind`).
+- Line 10 keeps only the kinds in the wanted list.
+- Line 11 builds the `apiVersion` text: the core group has an empty group name, so only the version is used (`v1`); every other group is written `group/version` (`apps/v1`).
+- Line 12 adds it to the table; a set is used, because a kind can appear in more than one version.
+- Lines 13 to 15 print a header and then one line per wanted kind with its sorted `apiVersion` values. The captured output is in [section 6](08%20kubernetes%20fundamentals_3.md#6-objects-and-yaml-apiversion-kind-metadata-spec-and-status).
+
+**2. `kubernetes/basics/bad-missing-selector.yaml` is a Deployment without `spec.selector`.** The schema marks `selector` as required in a Deployment, so the validator answers `'selector' is a required property` and exits with 1 ([section 9](08%20kubernetes%20fundamentals_4.md#9-reading-the-api-api-resources-explain-and-schema-validation)). The reason a selector matters is [section 7](08%20kubernetes%20fundamentals_3.md#7-labels-selectors-and-annotations).
+
+```
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: demo
+spec:
+  replicas: 2
+  template:
+    metadata:
+      labels:
+        app: demo
+    spec:
+      containers:
+        - name: web
+          image: demo:1
+```
+
+**What each line does:**
+
+- Line 1 names the API group and version, `apps/v1`; line 2 the kind, `Deployment`.
+- Lines 3 and 4 give it the name `demo`.
+- Line 5 starts the desired state, `spec`; line 6 asks for two copies of the Pod.
+- Line 7 starts the Pod template. **There is no `selector:` before it: that is the planted mistake.**
+- Lines 8 to 10 give the Pods the label `app: demo`.
+- Lines 11 to 14 describe the one container, `web`, from the image `demo:1`.
+
+**3. `kubernetes/basics/bad-unknown-field.yaml` has a made-up field inside a container.** This file is correct except for line 18, `replica: 3`, which no container has. Without `--strict` the validator ignores unknown fields and says `passed`; with `--strict` it says `Additional properties are not allowed ('replica' was unexpected)` ([section 9](08%20kubernetes%20fundamentals_4.md#9-reading-the-api-api-resources-explain-and-schema-validation)).
+
+```
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: demo
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: demo
+  template:
+    metadata:
+      labels:
+        app: demo
+    spec:
+      containers:
+        - name: web
+          image: demo:1
+          replica: 3
+```
+
+**What each line does:**
+
+- Lines 1 to 6 are the same as above: a `Deployment` of `apps/v1` named `demo` with two replicas.
+- Lines 7 to 9 are the selector: it picks Pods with the label `app: demo`.
+- Lines 10 to 13 are the Pod template and its label, which matches the selector.
+- Lines 14 to 17 describe the container `web` with the image `demo:1`.
+- Line 18, `replica: 3`, is the **planted mistake**: it looks like the number of copies, but it sits inside the container, where no such field exists. The right place is `replicas` in line 6.
+
+**4. `kubernetes/basics/bad-apiversion.yaml` uses an `apiVersion` that no longer exists.** Everything is correct except line 1. The validator has no schema for `apps/v1beta1`, so it only warns (`Couldn't find schema`) and exits with 0: a pipeline that checks only the exit code would pass this file ([section 9](08%20kubernetes%20fundamentals_4.md#9-reading-the-api-api-resources-explain-and-schema-validation)).
+
+```
+apiVersion: apps/v1beta1
+kind: Deployment
+metadata:
+  name: demo
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: demo
+  template:
+    metadata:
+      labels:
+        app: demo
+    spec:
+      containers:
+        - name: web
+          image: demo:1
+```
+
+**What each line does:**
+
+- Line 1 is the **planted mistake**: `apps/v1beta1` is an old name of the API version; the right line is `apiVersion: apps/v1`.
+- Line 2 is the kind, `Deployment`; lines 3 and 4 the name `demo`.
+- Lines 5 and 6 start the desired state with two replicas.
+- Lines 7 to 9 are the selector for the label `app: demo`.
+- Lines 10 to 13 are the Pod template and its label.
+- Lines 14 to 17 describe the container `web` from the image `demo:1`.
+
+**5. `kubernetes/basics/bad-unquoted-label.yaml` has a label value that YAML reads as a number.** The label `app.kubernetes.io/version: 1.0` is written without quotes, so the YAML reader turns it into the number 1.0, but label values must be text; the validator answers `1.0 is not of type 'string'` ([section 7](08%20kubernetes%20fundamentals_3.md#7-labels-selectors-and-annotations)).
+
+```
+apiVersion: v1
+kind: Pod
+metadata:
+  name: demo
+  labels:
+    app.kubernetes.io/name: accounts-api
+    app.kubernetes.io/version: 1.0
+spec:
+  containers:
+    - name: web
+      image: demo:1
+```
+
+**What each line does:**
+
+- Line 1 names `v1`, the core group; line 2 the kind, `Pod`.
+- Lines 3 to 7 are the metadata: the name `demo` and two labels.
+- Line 6 is a correct label: the value `accounts-api` is text.
+- Line 7 is the **planted mistake**: `1.0` without quotes is a float. The right line is `app.kubernetes.io/version: "1.0"`.
+- Lines 8 to 11 are the desired state: one container `web` from the image `demo:1`.
+
+### Connecting back
+
+The simple version compared the five files to a table of form numbers and four forms with one planted mistake each. Each broken file has one mistake and one named complaint (or, for the old `apiVersion`, a warning only), and the table file prints the right form numbers. All five are on the page in full, so the checks of [section 9](08%20kubernetes%20fundamentals_4.md#9-reading-the-api-api-resources-explain-and-schema-validation) can be repeated from the doc alone.
+
+---
+
+## 12. How the output in this doc was actually captured
 
 ### Simple version
 
@@ -258,7 +431,7 @@ The simple version said some things ran for real, some are simulations, some are
 
 ---
 
-## 12. Interview questions and practice questions
+## 13. Interview questions and practice questions
 
 ### Simple version
 

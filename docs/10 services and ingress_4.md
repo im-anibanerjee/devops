@@ -1,6 +1,6 @@
 # 10 — Services, DNS, Ingress and network policy, part 4 of 4: network policies, how it was captured, and the questions
 
-Parts 1 to 3 ([part 1](10%20services%20and%20ingress_1.md), [part 2](10%20services%20and%20ingress_2.md), [part 3](10%20services%20and%20ingress_3.md)) made the Accounts API reachable: a Service in front of the Pods, a DNS name for the Service, an Ingress as the front door. By default, though, **every Pod in a cluster can talk to every other Pod**, including the database, and a Pod in the staging namespace can talk to one in production. This part adds the last piece, the **network policy** ([section 9](#9-network-policies-which-pods-may-talk-to-which)), then lists exactly what was run, what was a sample and what was not ([section 10](#10-how-the-output-in-this-doc-was-actually-captured)), and ends with the interview questions and the practice questions ([section 11](#11-interview-questions-and-practice-questions)).
+Parts 1 to 3 ([part 1](10%20services%20and%20ingress_1.md), [part 2](10%20services%20and%20ingress_2.md), [part 3](10%20services%20and%20ingress_3.md)) made the Accounts API reachable: a Service in front of the Pods, a DNS name for the Service, an Ingress as the front door. By default, though, **every Pod in a cluster can talk to every other Pod**, including the database, and a Pod in the staging namespace can talk to one in production. This part adds the last piece, the **network policy** ([section 9](#9-network-policies-which-pods-may-talk-to-which)), then lists exactly what was run, what was a sample and what was not ([section 11](#11-how-the-output-in-this-doc-was-actually-captured)), and ends with the interview questions and the practice questions ([section 12](#12-interview-questions-and-practice-questions)).
 
 **Common questions about this part, and where each one is answered:**
 
@@ -8,8 +8,9 @@ Parts 1 to 3 ([part 1](10%20services%20and%20ingress_1.md), [part 2](10%20servic
 - What does a NetworkPolicy do, and what does "default deny" mean? → [section 9](#9-network-policies-which-pods-may-talk-to-which)
 - What decides whether a policy is actually enforced? → [section 9](#9-network-policies-which-pods-may-talk-to-which)
 - What is the difference between a `podSelector` and a `namespaceSelector` in a `from` rule, and what is the trap with putting them in one element or two? → [section 9](#9-network-policies-which-pods-may-talk-to-which)
-- Which parts of this doc ran for real, and which are samples or simulations? → [section 10](#10-how-the-output-in-this-doc-was-actually-captured)
-- What are the interview questions, and where are the eight practice questions? → [section 11](#11-interview-questions-and-practice-questions)
+- Which parts of this doc ran for real, and which are samples or simulations? → [section 11](#11-how-the-output-in-this-doc-was-actually-captured)
+- What are the interview questions, and where are the eight practice questions? → [section 12](#12-interview-questions-and-practice-questions)
+- Where is every helper file of this doc shown in full, line by line? → [section 10](#10-every-helper-file-of-this-doc-in-full)
 
 ---
 
@@ -278,7 +279,53 @@ The simple version said a cluster starts with every door unlocked, that default 
 
 ---
 
-## 10. How the output in this doc was actually captured
+## 10. Every helper file of this doc, in full
+
+### Simple version
+
+Doc 10 adds several YAML files to `kubernetes/networking/`: the Service, the headless Service, the Ingress and the network policies are each shown in full in the section that explains them. One file, the one that creates the namespace the others live in, was only mentioned in the folder tree. This section shows it complete and explains every line, so that the folder can be rebuilt from this doc alone.
+
+### Real-life example
+
+Before you can put letters into mailboxes, the building needs a numbered block with a name on its door. The namespace file is the sign on the door: it says "this block is called `accounts-dev`", and it adds two small stickers (labels) that other files use to find the block.
+
+### Real-world use case
+
+Every Kubernetes repository starts with a file named `00-...` that creates the namespace, so that `kubectl apply -f` on the whole folder (which reads files in name order) creates the namespace first and the objects that need it afterwards. The labels on a namespace are what a network policy uses to say "traffic from that namespace is allowed" ([section 9](#9-network-policies-which-pods-may-talk-to-which)).
+
+### Technical deep dive
+
+**1. `kubernetes/networking/00-namespace.yaml` creates the namespace `accounts-dev`.** It sits in the folder `kubernetes/networking/` of [section 1](10%20services%20and%20ingress_1.md#1-what-doc-10-adds-and-where-it-lives-the-folder-after-doc-10). It is a variant of the namespace file of [doc 08](08%20kubernetes%20fundamentals_4.md#8-namespaces-contexts-and-the-kubeconfig-file) (`kubernetes/basics/namespace-accounts-dev.yaml`, which carries the labels `part-of` and `environment: dev`): this one carries the label `kubernetes.io/metadata.name` as well, which is the label Kubernetes itself puts on every namespace, written out so that the file is complete and the policies of [section 9](#9-network-policies-which-pods-may-talk-to-which) can be read next to it.
+
+```
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: accounts-dev
+  labels:
+    kubernetes.io/metadata.name: accounts-dev
+    app.kubernetes.io/part-of: accounts
+```
+
+**What each line does:**
+
+- Line 1, `apiVersion: v1`: a Namespace belongs to the core group, which has no group name, so only the version is written.
+- Line 2, `kind: Namespace`: the kind of object, a named space that groups other objects.
+- Line 3, `metadata:`: the block of data about the object.
+- Line 4, `name: accounts-dev`: the name of the namespace. Every other file of this doc says `namespace: accounts-dev`, which is why this file is named `00-` and applied first.
+- Line 5, `labels:`: the sticky notes other objects can select by.
+- Line 6, `kubernetes.io/metadata.name: accounts-dev`: the name of the namespace written as a label. A network policy cannot select a namespace by its name, only by a label, and this label (set automatically by Kubernetes on every namespace) is what lets a policy say "from the namespace called ..." ([section 9](#9-network-policies-which-pods-may-talk-to-which)).
+- Line 7, `app.kubernetes.io/part-of: accounts`: the recommended label that says which bigger application this belongs to, here the Accounts system.
+
+Where it is used: it is applied first, before the Service of [section 3](10%20services%20and%20ingress_1.md#3-services-clusterip-nodeport-and-loadbalancer), the headless Service, the Ingress of [section 7](10%20services%20and%20ingress_3.md#7-ingress-and-ingress-controllers-host-and-path-routing-tls) and the policies of [section 9](#9-network-policies-which-pods-may-talk-to-which).
+
+### Connecting back
+
+The simple version called the file the sign on the door with two stickers. The name on line 4 is the sign; the label on line 6 is the sticker the policies read; the label on line 7 says which application the block belongs to. Every other file of this doc points at this namespace by name.
+
+---
+
+## 11. How the output in this doc was actually captured
 
 ### Simple version
 
@@ -399,7 +446,7 @@ The simple version said four kinds of evidence are used. The tables list each pr
 
 ---
 
-## 11. Interview questions and practice questions
+## 12. Interview questions and practice questions
 
 ### Simple version
 

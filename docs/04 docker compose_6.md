@@ -1,17 +1,17 @@
 # 04 — Docker Compose: the FastAPI app with PostgreSQL, part 6 of 6: how the output was captured, and the questions
 
-Part 5 ([part 5](04%20docker%20compose_5.md)) covered the development and production files and the commands. This last part lists exactly what ran for real in this doc, what was a stand-in, what was not run ([section 12](#12-how-the-output-in-this-doc-was-actually-captured)), and then gives the interview questions with short answers that link back to the proofs, and the eight solved practice questions ([section 13](#13-interview-questions-and-practice-questions)).
+Part 5 ([part 5](04%20docker%20compose_5.md)) covered the development and production files and the commands. This last part lists exactly what ran for real in this doc, what was a stand-in, what was not run ([section 13](#13-how-the-output-in-this-doc-was-actually-captured)), and then gives the interview questions with short answers that link back to the proofs, and the eight solved practice questions ([section 14](#14-interview-questions-and-practice-questions)).
 
 **Common questions about this part, and where each one is answered:**
 
-- What was real, what was a stand-in, and what was not run? → [section 12](#12-how-the-output-in-this-doc-was-actually-captured)
-- Which results surprised me while writing this doc? → [section 12](#12-how-the-output-in-this-doc-was-actually-captured)
-- What would an interviewer ask about Compose, and what are the short answers? → [section 13](#13-interview-questions-and-practice-questions)
-- Where is the practice file, and what does each question practise? → [section 13](#13-interview-questions-and-practice-questions)
+- What was real, what was a stand-in, and what was not run? → [section 13](#13-how-the-output-in-this-doc-was-actually-captured)
+- Which results surprised me while writing this doc? → [section 13](#13-how-the-output-in-this-doc-was-actually-captured)
+- What would an interviewer ask about Compose, and what are the short answers? → [section 14](#14-interview-questions-and-practice-questions)
+- Where is the practice file, and what does each question practise? → [section 14](#14-interview-questions-and-practice-questions)
 
 ---
 
-## 12. How the output in this doc was actually captured
+## 13. How the output in this doc was actually captured
 
 ### Simple version
 
@@ -87,7 +87,7 @@ The simple version said everything was run for real except where a stand-in or a
 
 ---
 
-## 13. Interview questions and practice questions
+## 14. Interview questions and practice questions
 
 ### Simple version
 

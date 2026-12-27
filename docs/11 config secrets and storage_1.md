@@ -17,8 +17,8 @@ This part covers what doc 11 adds ([section 1](#1-what-doc-11-adds-and-where-it-
 - What happens to my data when a Pod is deleted? → [section 4](11%20config%20secrets%20and%20storage_2.md#4-volumes-emptydir-hostpath-and-what-each-one-survives) and [section 5](11%20config%20secrets%20and%20storage_2.md#5-persistentvolumes-claims-and-storage-classes)
 - What is a StatefulSet and why is a database not a Deployment? → [section 6](11%20config%20secrets%20and%20storage_3.md#6-statefulsets-why-a-database-is-not-a-deployment)
 - What are a Job and a CronJob, and how do `backoffLimit` and `concurrencyPolicy` work? → [section 7](11%20config%20secrets%20and%20storage_4.md#7-jobs-and-cronjobs)
-- Which parts ran for real, and which are samples or simulations? → [section 8](11%20config%20secrets%20and%20storage_5.md#8-how-the-output-in-this-doc-was-actually-captured)
-- What are the interview questions and the practice questions? → [section 9](11%20config%20secrets%20and%20storage_5.md#9-interview-questions-and-practice-questions)
+- Which parts ran for real, and which are samples or simulations? → [section 9](11%20config%20secrets%20and%20storage_5.md#9-how-the-output-in-this-doc-was-actually-captured)
+- What are the interview questions and the practice questions? → [section 10](11%20config%20secrets%20and%20storage_5.md#10-interview-questions-and-practice-questions)
 
 ---
 
@@ -77,7 +77,7 @@ devops/
 
 **3. What the Secret file is, and is not.** `accounts-secrets.example.yaml` holds **placeholders** (`REPLACE-ME-...`). It exists to show the shape. No real value is in this repository, and [section 3](#3-secrets-encoded-is-not-encrypted) says why that is the rule.
 
-**4. What was checked.** Every YAML file passes `kubernetes-validate --strict` for Kubernetes 1.34 and 1.37; the results are pasted in [section 8](11%20config%20secrets%20and%20storage_5.md#8-how-the-output-in-this-doc-was-actually-captured).
+**4. What was checked.** Every YAML file passes `kubernetes-validate --strict` for Kubernetes 1.34 and 1.37; the results are pasted in [section 9](11%20config%20secrets%20and%20storage_5.md#9-how-the-output-in-this-doc-was-actually-captured).
 
 ### Connecting back
 

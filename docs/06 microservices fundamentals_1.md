@@ -20,8 +20,8 @@ This is part 1 of 4. It covers what doc 06 adds and the folder after it ([sectio
 - How does one service find another? What do Docker and Kubernetes do about it? → [section 8](06%20microservices%20fundamentals_3.md#8-finding-services-service-discovery)
 - How do I follow one request through five services? What are logs, metrics, traces and a correlation id? → [section 9](06%20microservices%20fundamentals_4.md#9-observability-logs-metrics-traces-and-the-correlation-id)
 - What is the twelve-factor app, and what gets harder in practice with microservices? → [section 10](06%20microservices%20fundamentals_4.md#10-the-twelve-factor-app-and-the-honest-list-of-what-gets-harder)
-- Which parts of this doc ran for real? → [section 11](06%20microservices%20fundamentals_4.md#11-how-the-output-in-this-doc-was-actually-captured)
-- What are the interview questions and the practice questions? → [section 12](06%20microservices%20fundamentals_4.md#12-interview-questions-and-practice-questions)
+- Which parts of this doc ran for real? → [section 12](06%20microservices%20fundamentals_4.md#12-how-the-output-in-this-doc-was-actually-captured)
+- What are the interview questions and the practice questions? → [section 13](06%20microservices%20fundamentals_4.md#13-interview-questions-and-practice-questions)
 
 ---
 
@@ -88,7 +88,7 @@ devops/
 
 **2. How the numbers in the section names match.** The names `section 2` to `section 10` in the comments of the list are the section numbers of this doc ([section 2](#2-monolith-against-microservices-and-when-a-monolith-is-right) is section 2, [section 3](#3-drawing-boundaries-one-service-one-job-one-database) is section 3, and so on), so a program can be found from the text that explains it and the other way round.
 
-**3. What is real and what is not.** Every program in the folder was run for real and its output pasted. The stand-ins are the in-process queue (used in `queue_demo.py` and inside `data_demo.py`), the in-memory registry (an illustration of what Docker and Kubernetes do for you) and the made-up log lines of `observe_demo.py`; each is labelled in its file and in the text. [section 11](06%20microservices%20fundamentals_4.md#11-how-the-output-in-this-doc-was-actually-captured) lists all of it.
+**3. What is real and what is not.** Every program in the folder was run for real and its output pasted. The stand-ins are the in-process queue (used in `queue_demo.py` and inside `data_demo.py`), the in-memory registry (an illustration of what Docker and Kubernetes do for you) and the made-up log lines of `observe_demo.py`; each is labelled in its file and in the text. [section 12](06%20microservices%20fundamentals_4.md#12-how-the-output-in-this-doc-was-actually-captured) lists all of it.
 
 **4. Where this doc connects.** Back to [the image of doc 02](02%20dockerfiles%20and%20images_4.md#10-the-dockerfile-for-the-fastapi-app-line-by-line) (the Accounts API is the sample app), to [doc 03's DNS](03%20docker%20networking%20and%20volumes_2.md#4-user-defined-networks-and-finding-containers-by-name) (names inside a network, used in [section 8](06%20microservices%20fundamentals_3.md#8-finding-services-service-discovery)) and to [doc 04's Compose stack](04%20docker%20compose_2.md#4-the-accounts-api-with-postgresql-line-by-line) (how several services start together, used in [doc 07](07%20microservices%20in%20practice_5.md#8-packaging-the-services-as-containers-and-running-them-with-compose)). Forward to [doc 07](07%20microservices%20in%20practice_1.md#2-deciding-the-split-accounts-transfers-and-notifications-behind-a-gateway), which cuts the Accounts API into three services behind a gateway with the same tools, and to Kubernetes ([doc 08](08%20kubernetes%20fundamentals_1.md#2-why-kubernetes-what-docker-alone-cannot-do) onward), which provides discovery, scaling and restarts for such services.
 

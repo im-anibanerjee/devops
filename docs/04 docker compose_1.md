@@ -21,8 +21,8 @@ This is part 1 of 6. It covers what doc 04 adds and the folder after it ([sectio
 - How do I keep development and production settings apart? → [section 10](04%20docker%20compose_5.md#10-development-against-production-override-files)
 - How do I run the tests in a container without damaging my data? → [section 9](04%20docker%20compose_4.md#9-running-the-test-suite-inside-a-container)
 - What do `up`, `down`, `down -v`, `ps`, `logs`, `exec`, `run`, `stop`, `build` and `config` do? Does my data survive `down`? → [section 11](04%20docker%20compose_5.md#11-the-compose-commands-one-at-a-time)
-- What ran for real, and what was a stand-in? → [section 12](04%20docker%20compose_6.md#12-how-the-output-in-this-doc-was-actually-captured)
-- What would an interviewer ask, and what are the practice questions? → [section 13](04%20docker%20compose_6.md#13-interview-questions-and-practice-questions)
+- What ran for real, and what was a stand-in? → [section 13](04%20docker%20compose_6.md#13-how-the-output-in-this-doc-was-actually-captured)
+- What would an interviewer ask, and what are the practice questions? → [section 14](04%20docker%20compose_6.md#14-interview-questions-and-practice-questions)
 
 ---
 

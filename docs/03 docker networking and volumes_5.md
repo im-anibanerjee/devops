@@ -1,6 +1,6 @@
 # 03 — Docker networking and volumes, part 5 of 5: who owns the data, how the output was captured, and the questions
 
-Part 4 ([part 4](03%20docker%20networking%20and%20volumes_4.md)) kept a database alive across container replacements and backed it up. This last part is about the problem that appears the moment a mounted folder meets a program that does not run as root: **permission denied**. It shows who uid 999 is, how a container changed the owner of a folder on the host, and how the Accounts API, run as an ordinary user, silently failed to write its audit log until the volume's owner was fixed ([section 10](#10-who-owns-the-data-users-permissions-and-volumes)). Then come the honest list of what was real and what was not ([section 11](#11-how-the-output-in-this-doc-was-actually-captured)), the interview questions and the practice questions ([section 12](#12-interview-questions-and-practice-questions)).
+Part 4 ([part 4](03%20docker%20networking%20and%20volumes_4.md)) kept a database alive across container replacements and backed it up. This last part is about the problem that appears the moment a mounted folder meets a program that does not run as root: **permission denied**. It shows who uid 999 is, how a container changed the owner of a folder on the host, and how the Accounts API, run as an ordinary user, silently failed to write its audit log until the volume's owner was fixed ([section 10](#10-who-owns-the-data-users-permissions-and-volumes)). Then come the honest list of what was real and what was not ([section 12](#12-how-the-output-in-this-doc-was-actually-captured)), the interview questions and the practice questions ([section 13](#13-interview-questions-and-practice-questions)).
 
 Everything was run for real on the shared engine with the stand-ins `pybase:2` and `pgbase:1` of doc 02 and the real `accounts-api:1.0`. Doc 05 ([doc 05](05%20docker%20security%20and%20production_1.md)) owns the proper non-root image; this part shows the problem the image has to solve.
 
@@ -10,8 +10,9 @@ Everything was run for real on the shared engine with the stand-ins `pybase:2` a
 - Who is uid 999, and why does `ls` on the host show a different name for it? → [section 10](#10-who-owns-the-data-users-permissions-and-volumes)
 - Why did starting a container change the owner of my folder? → [section 10](#10-who-owns-the-data-users-permissions-and-volumes)
 - What breaks when the Accounts API runs as a non-root user? → [section 10](#10-who-owns-the-data-users-permissions-and-volumes)
-- What was real in this doc and what was a stand-in? → [section 11](#11-how-the-output-in-this-doc-was-actually-captured)
-- What are the interview questions and practice questions? → [section 12](#12-interview-questions-and-practice-questions)
+- What was real in this doc and what was a stand-in? → [section 12](#12-how-the-output-in-this-doc-was-actually-captured)
+- What are the interview questions and practice questions? → [section 13](#13-interview-questions-and-practice-questions)
+- Where is every helper file of this doc shown in full, line by line? → [section 11](#11-every-helper-file-of-this-doc-in-full)
 
 ---
 
@@ -189,7 +190,138 @@ The simple version said the number counts, not the name. The first run showed `p
 
 ---
 
-## 11. How the output in this doc was actually captured
+## 11. Every helper file of this doc, in full
+
+### Simple version
+
+Four tiny Python files do all the network jobs of this doc, because the stand-in base image has no `ip`, `ping`, `curl` or `nslookup`. This section shows each of them complete, so that you can type them into a folder on your own machine and build the tools image of [section 1](03%20docker%20networking%20and%20volumes_1.md#1-what-doc-03-adds-and-where-it-lives-the-folder-after-doc-03) without anything else from this workspace. Each file is short, and each one does one thing: list the network cards, look up names, try one connection, or answer one web request.
+
+### Real-life example
+
+Think of a toolbox with four tools: a torch to see which doors a room has (`ifaddr.py`), a phone book (`lookup.py`), a doorbell you ring to see if anybody answers (`probe.py`), and a small shop counter that tells every visitor who it is and who came in (`hello.py`). The doc used these four tools in every experiment. Here the toolbox is opened and every tool is laid out on the table.
+
+### Real-world use case
+
+When a container image is stripped down (distroless, `scratch`, or a small base), the usual network commands are missing, and people write a ten-line script in the one language that is present to check names, ports and addresses. The same four ideas appear in real incidents: "does the name resolve?", "does the port answer?", "which address do I have?", and "what does the server see as my address?".
+
+### Technical deep dive
+
+All four files live in `docker/networking/tools/` next to the `Dockerfile` of [section 1](03%20docker%20networking%20and%20volumes_1.md#1-what-doc-03-adds-and-where-it-lives-the-folder-after-doc-03) (`FROM pybase:2`, real equivalent `python:3.13-slim`). They are copied into the image at `/tools`, and every `docker exec ... python3 ifaddr.py` of this doc runs from that folder. They use only the Python standard library, so nothing has to be installed. The lines below are counted from 1 at the top of each file.
+
+**1. `docker/networking/tools/ifaddr.py` lists every network interface the process can see.** Used in [section 2](03%20docker%20networking%20and%20volumes_1.md#2-how-a-container-gets-a-network-the-bridge-host-and-none-networks) (the veth pair, found from both sides) and [section 4](03%20docker%20networking%20and%20volumes_2.md#4-user-defined-networks-and-finding-containers-by-name) (the new bridge found on the host).
+
+```
+import socket, fcntl, struct
+# list every network interface the process can see, with its address and its mac
+for index, name in socket.if_nameindex():
+    sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    packed = struct.pack("256s", name.encode()[:15])
+    try:
+        ip = socket.inet_ntoa(fcntl.ioctl(sock.fileno(), 0x8915, packed)[20:24])
+    except OSError:
+        ip = "-"
+    mac = ":".join(f"{b:02x}" for b in fcntl.ioctl(sock.fileno(), 0x8927, packed)[18:24])
+    # iflink is the index of the other end of a veth pair, as seen from the sysfs mounted here
+    peer = open("/sys/class/net/" + name + "/iflink").read().strip()
+    print(f"index={index} name={name} ip={ip} mac={mac} peer_index={peer}")
+```
+
+**What each line does:**
+
+- Line 1 imports three standard modules: `socket` (network calls), `fcntl` (sends low-level requests to the kernel), `struct` (packs bytes into the layout the kernel expects).
+- Line 2 is a comment saying what the file does.
+- Line 3 loops over every interface: `socket.if_nameindex()` returns pairs of an index number and a name, such as `1` and `lo`.
+- Line 4 opens a throwaway UDP socket. No data is sent; the socket is only a handle the kernel questions need.
+- Line 5 packs the interface name into 256 bytes (the kernel's request format), cutting the name at 15 characters, the longest name Linux allows.
+- Lines 6 to 9: inside `try`, `fcntl.ioctl` with the code `0x8915` (the Linux request "give me the IPv4 address of this interface") returns a block of bytes; bytes 20 to 24 hold the address, and `inet_ntoa` turns them into text such as `172.17.0.3`. An interface without an address makes the kernel answer with an error, caught by `except OSError`, and the address is printed as `-`.
+- Line 10 does the same with the code `0x8927` ("give me the hardware address") and prints the six bytes as pairs of hexadecimal digits separated by colons.
+- Line 11 is a comment: for a veth pair, `iflink` is the index of the other end of the cable.
+- Line 12 reads `/sys/class/net/<name>/iflink`, the file where the kernel publishes that number.
+- Line 13 prints one line per interface: `index=... name=... ip=... mac=... peer_index=...`, the format every output in [section 2](03%20docker%20networking%20and%20volumes_1.md#2-how-a-container-gets-a-network-the-bridge-host-and-none-networks) shows.
+
+**2. `docker/networking/tools/lookup.py` asks the resolver for every address of every name given.** Used in [section 4](03%20docker%20networking%20and%20volumes_2.md#4-user-defined-networks-and-finding-containers-by-name) (names, aliases, a made-up name, `localhost`) and [section 6](03%20docker%20networking%20and%20volumes_2.md#6-keeping-networks-apart-and-a-container-on-two-networks).
+
+```
+import socket, sys
+# ask the resolver for every address of every name given on the command line
+for name in sys.argv[1:]:
+    try:
+        found = sorted({item[4][0] for item in socket.getaddrinfo(name, None, socket.AF_INET)})
+        print(f"{name} -> {' '.join(found)}")
+    except socket.gaierror as err:
+        print(f"{name} -> FAILED ({err})")
+```
+
+**What each line does:**
+
+- Line 1 imports `socket` (which holds the resolver) and `sys` (for the command-line arguments).
+- Line 2 is a comment.
+- Line 3 loops over every word typed after the file name: `python3 lookup.py d03-c1 web`.
+- Line 4 starts a `try` block, so that a name that does not exist does not crash the script.
+- Line 5 calls `socket.getaddrinfo`, the same call every program uses to turn a name into addresses, asking for IPv4 only; the set braces remove duplicate addresses and `sorted` makes the output stable.
+- Line 6 prints `name -> address address`.
+- Lines 7 and 8 catch `socket.gaierror` (the error of the resolver) and print `FAILED` with the reason, for example `Name or service not known`.
+
+**3. `docker/networking/tools/probe.py` tries one TCP connection.** Used in [section 4](03%20docker%20networking%20and%20volumes_2.md#4-user-defined-networks-and-finding-containers-by-name) and [section 6](03%20docker%20networking%20and%20volumes_2.md#6-keeping-networks-apart-and-a-container-on-two-networks) (the connection that ended in `timed out`), and again in later docs as the quick "does the port answer" test.
+
+```
+import socket, sys
+# try to open a tcp connection to HOST PORT and say what happened
+host, port = sys.argv[1], int(sys.argv[2])
+try:
+    with socket.create_connection((host, port), timeout=3):
+        print(f"connect to {host}:{port} -> OK")
+except OSError as err:
+    print(f"connect to {host}:{port} -> FAILED ({err})")
+```
+
+**What each line does:**
+
+- Line 1 imports `socket` and `sys`.
+- Line 2 is a comment.
+- Line 3 takes the host from the first argument and the port from the second, turning the port into a number.
+- Line 4 starts the `try` block.
+- Line 5 opens a TCP connection with a three-second limit (the limit is why a dropped packet shows up as `timed out` after three seconds, as in [section 6](03%20docker%20networking%20and%20volumes_2.md#6-keeping-networks-apart-and-a-container-on-two-networks)); the `with` closes the connection right after.
+- Line 6 prints `OK` if the connection was made.
+- Lines 7 and 8 catch `OSError` (refused, timed out, unreachable) and print `FAILED` with the reason. A refused connection answers at once; silence ends at the three-second limit.
+
+**4. `docker/networking/tools/hello.py` is a tiny web server that says who it is and who is calling.** Used in [section 3](03%20docker%20networking%20and%20volumes_1.md#3-publishing-ports-what--p-really-does) (what `-p` really does) and [section 4](03%20docker%20networking%20and%20volumes_2.md#4-user-defined-networks-and-finding-containers-by-name). It is also the default program (`CMD`) of the tools image.
+
+```
+import http.server, os, socket
+# a tiny web server that says who it is and who is calling
+class Hello(http.server.BaseHTTPRequestHandler):
+    def do_GET(self):
+        body = f"hello from {socket.gethostname()}, you are {self.client_address[0]}\n".encode()
+        self.send_response(200)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+    def log_message(self, fmt, *args):
+        pass
+# HOST decides which address inside the container the server listens on
+http.server.HTTPServer((os.environ.get("HOST", "0.0.0.0"), int(os.environ.get("PORT", "8080"))), Hello).serve_forever()
+```
+
+**What each line does:**
+
+- Line 1 imports the web server module, `os` (for environment variables) and `socket` (for the container's host name).
+- Line 2 is a comment.
+- Line 3 defines a class `Hello` that decides what to do with each request.
+- Line 4 defines the method called for every `GET` request.
+- Line 5 builds the answer text: `hello from <host name>, you are <caller address>`. Inside a container the host name is the container id, and `client_address[0]` is the address the connection seems to come from, which is how [section 3](03%20docker%20networking%20and%20volumes_1.md#3-publishing-ports-what--p-really-does) shows the `172.17.0.1` of the Docker proxy.
+- Lines 6 to 9 send the answer: status 200, the `Content-Length` header (the byte count, so the client knows where the answer ends), the end of the headers, and the body.
+- Lines 10 and 11 replace the logging method with an empty one, so that the server prints nothing to the container log for each request.
+- Line 12 is a comment: the environment variable `HOST` decides which address the server listens on inside the container.
+- Line 13 starts the server on `HOST` (default `0.0.0.0`, every interface) and `PORT` (default `8080`) and keeps it running. A server listening only on `127.0.0.1` would not be reachable through a published port; that is the point of the `HOST` switch.
+
+### Connecting back
+
+The simple version promised four tools and no extras: the four numbered files are all of them. The torch is `ifaddr.py`, the phone book is `lookup.py`, the doorbell is `probe.py`, the shop counter is `hello.py`. With these four files and the `Dockerfile` of [section 1](03%20docker%20networking%20and%20volumes_1.md#1-what-doc-03-adds-and-where-it-lives-the-folder-after-doc-03) you can rebuild the whole toolbox, and every run of this doc can be repeated with it.
+
+---
+
+## 12. How the output in this doc was actually captured
 
 ### Simple version
 
@@ -230,7 +362,7 @@ The simple version said everything is real except what the doc says. The table l
 
 ---
 
-## 12. Interview questions and practice questions
+## 13. Interview questions and practice questions
 
 ### Simple version
 

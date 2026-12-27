@@ -1,6 +1,6 @@
 # 07 — Microservices in practice, part 5 of 5: containers, Compose, what was captured, and the questions
 
-[Part 4](07%20microservices%20in%20practice_4.md) ended with the code complete: a gateway, three services, a correlation id and a saga, all run as plain processes. This part **packages the four programs as four container images** and starts them with **Docker Compose** ([section 8](#8-packaging-the-services-as-containers-and-running-them-with-compose)), using the patterns of [doc 04](04%20docker%20compose_2.md#4-the-accounts-api-with-postgresql-line-by-line): one network where the names resolve ([doc 03](03%20docker%20networking%20and%20volumes_2.md#4-user-defined-networks-and-finding-containers-by-name)), health checks and `depends_on` for the start order, one named volume per database, and one published port. Then it breaks things again, this time in containers: **pause**, **stop**, **kill**. The last two sections are the honesty page of the doc ([section 9](#9-how-the-output-in-this-doc-was-actually-captured)) and the interview questions with the practice questions ([section 10](#10-interview-questions-and-practice-questions)).
+[Part 4](07%20microservices%20in%20practice_4.md) ended with the code complete: a gateway, three services, a correlation id and a saga, all run as plain processes. This part **packages the four programs as four container images** and starts them with **Docker Compose** ([section 8](#8-packaging-the-services-as-containers-and-running-them-with-compose)), using the patterns of [doc 04](04%20docker%20compose_2.md#4-the-accounts-api-with-postgresql-line-by-line): one network where the names resolve ([doc 03](03%20docker%20networking%20and%20volumes_2.md#4-user-defined-networks-and-finding-containers-by-name)), health checks and `depends_on` for the start order, one named volume per database, and one published port. Then it breaks things again, this time in containers: **pause**, **stop**, **kill**. The last two sections are the honesty page of the doc ([section 10](#10-how-the-output-in-this-doc-was-actually-captured)) and the interview questions with the practice questions ([section 11](#11-interview-questions-and-practice-questions)).
 
 What ran for real: four images built with Docker here, four containers on one network with three volumes, every request and log line of the section, and the failures. What is a stand-in: the base image (`pybase:2`, not `python:3.13-slim`) and the packages (from a folder of wheels, not from PyPI). Both are shown side by side so that the file you would run on your own machine is in front of you.
 
@@ -12,8 +12,9 @@ What ran for real: four images built with Docker here, four containers on one ne
 - What happens to the data when the containers are removed, and when the volumes are removed too? → [section 8](#8-packaging-the-services-as-containers-and-running-them-with-compose)
 - What do pause, stop and kill do to a service, and what does a restart policy do? → [section 8](#8-packaging-the-services-as-containers-and-running-them-with-compose)
 - Why do these images run as root, and what would change that? → [section 8](#8-packaging-the-services-as-containers-and-running-them-with-compose)
-- What exactly was run for real, what was a stand-in, and what was not run? → [section 9](#9-how-the-output-in-this-doc-was-actually-captured)
-- What would an interviewer ask about all this, and what is a short answer? → [section 10](#10-interview-questions-and-practice-questions)
+- What exactly was run for real, what was a stand-in, and what was not run? → [section 10](#10-how-the-output-in-this-doc-was-actually-captured)
+- What would an interviewer ask about all this, and what is a short answer? → [section 11](#11-interview-questions-and-practice-questions)
+- Where is every helper file of this doc shown in full, line by line? → [section 9](#9-every-helper-file-of-this-doc-in-full)
 
 ---
 
@@ -451,7 +452,229 @@ The simple version said one Dockerfile builds four boxes, and Compose starts the
 
 ---
 
-## 9. How the output in this doc was actually captured
+## 9. Every helper file of this doc, in full
+
+### Simple version
+
+Four small files hold the packaging and the starting of the four services, and none of them was shown in full before: the package list (`requirements.txt`), the list of things the image must not contain (`.dockerignore`), the helper that prepares an offline build folder (`make_offline_context.sh`) and the Python helper that starts the whole stack as plain processes (`localstack.py`). This section shows them complete and explains every line. The files already shown in full elsewhere (`Dockerfile.offline`, `compose.offline.yaml`, the services' `main.py` files) are not repeated.
+
+### Real-life example
+
+A restaurant has a shopping list (the packages), a note of what must not go into the delivery van (`.dockerignore`), a helper who packs the van with the offline supplies (`make_offline_context.sh`), and a stage manager who opens all four stalls in the right order, waits for each to say "ready", and can freeze or close one on request (`localstack.py`).
+
+### Real-world use case
+
+Every service repository has a pinned package list and an ignore file; the stage-manager idea appears as a "local stack" script or a Compose file that every developer uses to start the system, and the same script serves the tests that break a service on purpose, as in [section 5](07%20microservices%20in%20practice_3.md#5-a-real-failure-what-the-caller-sees-with-and-without-timeout-retry-and-circuit-breaker).
+
+### Technical deep dive
+
+All four files are in `microservices/accounts-services/` ([section 1](07%20microservices%20in%20practice_1.md#1-what-doc-07-adds-and-where-it-lives-the-folder-after-doc-07)); lines are counted from 1 at the top of each file.
+
+**1. `microservices/accounts-services/requirements.txt` pins the packages of every service.** Used in [section 8](#8-packaging-the-services-as-containers-and-running-them-with-compose): the Dockerfile copies only this file first, so a change in code does not repeat the package install.
+
+```
+fastapi==0.168.5
+uvicorn==0.55.0
+httpx==0.29.0
+```
+
+**What each line does:**
+
+- Line 1 pins `fastapi` to version 0.168.5: the web framework of all four services.
+- Line 2 pins `uvicorn` to 0.55.0: the server that runs them.
+- Line 3 pins `httpx` to 0.29.0: the client one service uses to call another ([section 4](07%20microservices%20in%20practice_3.md#4-the-gateway-routing-authentication-at-the-edge-and-the-correlation-id)). Each `==` fixes an exact version, so that every build installs the same packages.
+
+**2. `microservices/accounts-services/.dockerignore` keeps these files out of the build context.** Used in [section 8](#8-packaging-the-services-as-containers-and-running-them-with-compose); the idea is [doc 02 section 7](02%20dockerfiles%20and%20images_3.md#7-the-dockerignore-file-what-stays-out-of-the-build).
+
+```
+tools
+**/__pycache__
+*.db
+*.log
+compose*.yaml
+Dockerfile*
+```
+
+**What each line does:**
+
+- Line 1 excludes the `tools` folder: the helper scripts are for the host, not for an image.
+- Line 2 excludes every `__pycache__` folder at any depth (`**/`), the cache Python writes next to the code.
+- Line 3 excludes SQLite database files; line 4 excludes log files. The data lives in a volume, never in the image ([section 8](#8-packaging-the-services-as-containers-and-running-them-with-compose)).
+- Line 5 excludes the compose files and line 6 every `Dockerfile*`: build recipes are not part of an image.
+
+**3. `microservices/accounts-services/tools/make_offline_context.sh` prepares a build folder that has the wheels.** The offline Dockerfile of [section 8](#8-packaging-the-services-as-containers-and-running-them-with-compose) has a line `COPY wheels /wheels`, so the build folder needs a `wheels` folder inside it. This helper copies the service folder to a new place and adds the wheels. On a machine with internet it is not needed: use the plain `Dockerfile`. Usage: `tools/make_offline_context.sh /tmp/d07-ctx /path/to/wheels`.
+
+```
+#!/bin/sh
+# copies this folder to a new folder and adds the wheels folder the offline Dockerfile installs from
+# usage: tools/make_offline_context.sh /tmp/d07-ctx /path/to/wheels
+set -e
+dest="$1"; wheels="$2"
+rm -rf "$dest"
+mkdir -p "$dest"
+cp -r "$(dirname "$0")/../." "$dest/"
+cp -r "$wheels" "$dest/wheels"
+echo "context ready in $dest"
+```
+
+**What each line does:**
+
+- Line 1 says the file is run by the `sh` shell. Lines 2 and 3 are comments: what it does and how to call it.
+- Line 4, `set -e`, stops the script at the first command that fails, so a half-made folder is not used by mistake.
+- Line 5 names the two arguments: the destination folder and the wheels folder.
+- Line 6 removes the destination folder if it already exists, so each run starts clean; line 7 creates it.
+- Line 8 copies the whole service folder (the folder above `tools`, found from the script's own location with `dirname "$0"`) into the destination.
+- Line 9 copies the wheels folder into the destination under the name `wheels`.
+- Line 10 prints where the folder is ready.
+
+**4. `microservices/accounts-services/tools/localstack.py` starts the four services as plain processes.** Described in [section 2](07%20microservices%20in%20practice_1.md#2-deciding-the-split-accounts-transfers-and-notifications-behind-a-gateway), used by the failure demos of [section 5](07%20microservices%20in%20practice_3.md#5-a-real-failure-what-the-caller-sees-with-and-without-timeout-retry-and-circuit-breaker) and by the practice file. It starts the gateway on 20700, accounts on 20701, transfers on 20702 and notifications on 20703, each with its own SQLite file and its own log file in one temporary folder. The excerpt of [section 5](07%20microservices%20in%20practice_3.md#5-a-real-failure-what-the-caller-sees-with-and-without-timeout-retry-and-circuit-breaker) (`freeze`, `thaw`, `kill`) is lines 74 to 85 of this file.
+
+```
+# starts the four services as plain processes on ports 20700 to 20703, for the demos and the practice file
+# each service gets its own sqlite file in one temp folder, and its own log file
+import os
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+
+import httpx
+
+HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+PORTS = {"gateway": 20700, "accounts": 20701, "transfers": 20702, "notifications": 20703}
+
+
+class Stack:
+    def __init__(self, env: dict | None = None, per_service: dict | None = None):
+        self.dir = tempfile.mkdtemp(prefix="d07-stack-")
+        self.env = env or {}
+        self.per_service = per_service or {}
+        self.procs: dict[str, subprocess.Popen] = {}
+
+    def url(self, name: str) -> str:
+        return f"http://127.0.0.1:{PORTS[name]}"
+
+    def start(self, name: str, extra: dict | None = None) -> None:
+        # refuse to start when something already answers on the port, otherwise the wait below would be fooled by it
+        try:
+            httpx.get(self.url(name) + "/healthz", timeout=0.5)
+            raise RuntimeError(f"port {PORTS[name]} is already in use, stop what is running there first")
+        except httpx.HTTPError:
+            pass
+        env = dict(os.environ)
+        env.update({
+            "PYTHONPATH": HERE, "PYTHONUNBUFFERED": "1", "SERVICE_NAME": name, "DB_PATH": f"{self.dir}/{name}.db",
+            "API_KEY": "key-made-up-test-value", "WEBHOOK_SECRET": "whsec-made-up-test-value",
+            "ACCOUNTS_URL": self.url("accounts"), "TRANSFERS_URL": self.url("transfers"),
+            "NOTIFICATIONS_URL": self.url("notifications"),
+        })
+        env.update(self.env)
+        env.update(self.per_service.get(name, {}))
+        env.update(extra or {})
+        log = open(f"{self.dir}/{name}.log", "a")
+        self.procs[name] = subprocess.Popen(
+            [sys.executable, "-m", "uvicorn", "--app-dir", f"{HERE}/{name}", "main:app",
+             "--host", "127.0.0.1", "--port", str(PORTS[name]), "--log-level", "warning"],
+            cwd=HERE, env=env, stdout=log, stderr=subprocess.STDOUT)
+        self.wait(name)
+
+    def wait(self, name: str, seconds: float = 15) -> None:
+        end = time.time() + seconds
+        while time.time() < end:
+            try:
+                if httpx.get(self.url(name) + "/healthz", timeout=1).status_code == 200:
+                    return
+            except httpx.HTTPError:
+                time.sleep(0.1)
+        raise RuntimeError(f"{name} did not start, see {self.dir}/{name}.log")
+
+    def up(self) -> "Stack":
+        for name in ("accounts", "notifications", "transfers", "gateway"):
+            self.start(name)
+        return self
+
+    def stop(self, name: str) -> None:
+        p = self.procs.pop(name, None)
+        if p and p.poll() is None:
+            p.send_signal(signal.SIGTERM)
+            try:
+                p.wait(5)
+            except subprocess.TimeoutExpired:
+                p.kill()
+
+    def freeze(self, name: str) -> None:
+        # SIGSTOP: the process stays alive but does nothing, like a hung service
+        self.procs[name].send_signal(signal.SIGSTOP)
+
+    def thaw(self, name: str) -> None:
+        self.procs[name].send_signal(signal.SIGCONT)
+
+    def kill(self, name: str) -> None:
+        # SIGKILL and wait: the port stops answering at once
+        p = self.procs.pop(name)
+        p.kill()
+        p.wait()
+
+    def log_lines(self, name: str) -> list[str]:
+        try:
+            return open(f"{self.dir}/{name}.log").read().splitlines()
+        except FileNotFoundError:
+            return []
+
+    def down(self) -> None:
+        for name in list(self.procs):
+            p = self.procs[name]
+            try:
+                p.send_signal(signal.SIGCONT)
+            except ProcessLookupError:
+                pass
+            self.stop(name)
+
+    def __enter__(self):
+        return self.up()
+
+    def __exit__(self, *a):
+        self.down()
+
+
+if __name__ == "__main__":
+    # python3 tools/localstack.py   starts the stack and waits, stop it with ctrl+c
+    # a plain kill (SIGTERM) must also stop the four services, so turn it into the same exit as ctrl+c
+    signal.signal(signal.SIGTERM, lambda *a: (_ for _ in ()).throw(KeyboardInterrupt()))
+    with Stack() as s:
+        print("stack up, logs and databases in", s.dir, flush=True)
+        try:
+            while True:
+                time.sleep(1)
+        except KeyboardInterrupt:
+            pass
+```
+
+**What each line does:**
+
+- Lines 1 and 2 are comments. Lines 3 to 10 are imports: process, signal and time tools from the standard library, and `httpx` for asking whether a service is up.
+- Line 12 finds the folder that holds the services (two levels above this file). Line 13 lists the four service names and their ports.
+- Lines 16 to 21 define the class `Stack` and its start-up: it makes a temporary folder named `d07-stack-...`, keeps the extra settings given to all services and to single services, and an empty table of running processes.
+- Lines 23 and 24 return the address of a service.
+- Lines 26 to 48, `start`: first it refuses to start a service when something already answers `/healthz` on its port (lines 27 to 32), because the later wait would be fooled by the other program. Then it builds the environment (lines 33 to 42): the current one, plus the path to the code, unbuffered output, the service name, its own database file, made-up test values for the API key and the webhook secret, and the addresses of the other three services, then the settings of the whole stack, of this service and of this call, each overriding the one before. Line 43 opens the service's log file; lines 44 to 47 start `python -m uvicorn` on the service's `main:app`, on `127.0.0.1` and its port, with its output going to the log file; line 48 waits until it answers.
+- Lines 50 to 58, `wait`: asks `/healthz` for up to 15 seconds; as soon as it answers 200 the function returns; a refused connection is retried after 0.1 second; at the end it raises an error that names the log file to read.
+- Lines 60 to 63, `up`: starts the four services in the order accounts, notifications, transfers, gateway, so each service's dependencies are running before it. It returns the stack itself.
+- Lines 65 to 72, `stop`: removes the process from the table; if it still runs, sends `SIGTERM` (the polite stop) and waits 5 seconds; if that is not enough, kills it.
+- Lines 74 to 79, `freeze` and `thaw`: `SIGSTOP` leaves the process alive but doing nothing, like a hung service; `SIGCONT` lets it go on.
+- Lines 81 to 85, `kill`: `SIGKILL`, then wait, so the port stops answering at once.
+- Lines 87 to 91, `log_lines`: returns the lines of a service's log, or an empty list if the file does not exist yet.
+- Lines 93 to 100, `down`: sends `SIGCONT` to each service first (a frozen process cannot react to the stop signal), then stops it.
+- Lines 102 to 106 make the class usable in a `with` block: entering starts the stack, leaving stops it, even after an error.
+- Lines 109 to 119: when the file is run directly, line 112 turns a plain `SIGTERM` into the same exit as Ctrl+C, so that a plain kill also stops the four services; then the stack is started, the folder of logs and databases is printed, and the program sleeps in a loop until it is interrupted.
+
+### Connecting back
+
+The simple version said these files package and start the services. The package list and the ignore file decide what goes into an image; the offline helper adds the wheels the offline Dockerfile needs; and the stage manager starts, freezes, kills and stops the four stalls in a fixed order, and always cleans up. All four are now on the page, so the folder of [section 1](07%20microservices%20in%20practice_1.md#1-what-doc-07-adds-and-where-it-lives-the-folder-after-doc-07) can be rebuilt from the doc.
+
+---
+
+## 10. How the output in this doc was actually captured
 
 ### Simple version
 
@@ -480,7 +703,7 @@ In an interview you may say "I ran it and saw this". Every sentence of this doc 
 | [section 6](07%20microservices%20in%20practice_4.md#6-one-correlation-id-through-every-call-and-every-log-line) | fifteen lines of one request; a caller's own id and a refused request | `corr_logs.txt`, `corr_given.txt` |
 | [section 7](07%20microservices%20in%20practice_4.md#7-a-transfer-across-two-services-and-the-saga-that-undoes-a-half-finished-one) | a repeated transfer with a key; a compensation; a crash and a recovery | `idem_transfer.txt`, `saga_compensate.txt`, `saga_crash.txt` |
 | [section 8](#8-packaging-the-services-as-containers-and-running-them-with-compose) | build of two images; images; start; use and walls; inspect; data; pause, stop and start; kill and restart | `build_four.txt`, `images.txt`, `compose_up.txt`, `compose_use.txt`, `compose_inspect.txt`, `compose_data.txt`, `compose_failure.txt`, `compose_restart.txt` |
-| [section 10](#10-interview-questions-and-practice-questions) | the eight questions of the practice file, run by its generator | `07 microservices in practice.sh` |
+| [section 11](#11-interview-questions-and-practice-questions) | the eight questions of the practice file, run by its generator | `07 microservices in practice.sh` |
 
 **3. Stand-ins.**
 
@@ -521,7 +744,7 @@ The simple version promised a page that says what was run, what stood in and wha
 
 ---
 
-## 10. Interview questions and practice questions
+## 11. Interview questions and practice questions
 
 ### Simple version
 

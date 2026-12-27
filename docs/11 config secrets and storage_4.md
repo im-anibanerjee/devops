@@ -8,6 +8,7 @@
 - What is a CronJob, and what does `concurrencyPolicy` decide? → [section 7](#7-jobs-and-cronjobs)
 - What does `0 6 * * *` mean, and what are the next run times? → [section 7](#7-jobs-and-cronjobs)
 - How is the database schema created in Kubernetes? → [section 7](#7-jobs-and-cronjobs)
+- Where is every helper file of this doc shown in full, line by line? → [section 8](#8-every-helper-file-of-this-doc-in-full)
 
 ---
 
@@ -283,3 +284,108 @@ pretend now is 2026-12-27 07:30 UTC - the next five runs:
 ### Connecting back
 
 The simple version said a Job runs a program until it finishes, with a number of successes to reach, a number of failures to accept and a restart rule, and that a CronJob is a Job on a timetable with a rule for overlaps. The manifest set each of those numbers; the Docker run showed the retry budget (N retries, N + 1 attempts, then the container stays failed); the simulation applied the counting rule and listed the three overlap policies; the schedule maths showed what the five fields mean on a calendar; and the schema Job was handed to doc 13 with the facts of the script. The work order and the standing order on the wall are the Job and the CronJob.
+
+---
+
+## 8. Every helper file of this doc, in full
+
+### Simple version
+
+Two small helper files of `kubernetes/config/tools/` were used for Docker experiments that stand in for a cluster and were not shown in full: a shell script that starts the database twice on a disk that already holds a `lost+found` folder (`pgdata_demo.sh`), and a five-line Python file that writes a "secret" file into a memory-backed folder and shows how that folder is mounted (`tmpfs_check.py`). This section shows both complete and explains every line. The other files of the folder are shown in full in the sections that use them.
+
+### Real-life example
+
+The first script is a parking test: park the same car once exactly on the line of the space (where an old marker is painted on the ground and the inspector refuses), and once inside a marked box one step in (where the inspector accepts it). The second is a note pinned to a whiteboard instead of a notebook: written fast, visible to the room, and gone when the power goes.
+
+### Real-world use case
+
+The first situation is real: a cloud disk mounted at a path often has a `lost+found` folder, and a database refuses to start in a folder that is not empty, so real StatefulSet files for PostgreSQL set `PGDATA` to a sub-folder. The second is how Kubernetes mounts a Secret as files: in a memory-backed folder (`tmpfs`), so the secret does not touch the node's disk.
+
+### Technical deep dive
+
+Items 1 and 2 are in `kubernetes/config/tools/` and item 3, the database ConfigMap, is in `kubernetes/config/`. The folders are shown in [section 1](11%20config%20secrets%20and%20storage_1.md#1-what-doc-11-adds-and-where-it-lives-the-folder-after-doc-11). Items 1 and 2 run with Docker on the shared engine, with the stand-in database image `pgbase:1` (real equivalent `postgres:16`) and the stand-in `pybase:2` (real equivalent `python:3.13-slim`); nothing ran on a cluster. Lines are counted from 1 at the top of each file.
+
+**1. `kubernetes/config/tools/pgdata_demo.sh` runs the database image twice on a fresh volume that already holds a `lost+found` folder.** Used in [section 6](11%20config%20secrets%20and%20storage_3.md#6-statefulsets-why-a-database-is-not-a-deployment): in the first run the data directory is the mount point itself and the container exits with an error; in the second, `PGDATA` points at a sub-folder (what `accounts-db-statefulset.yaml` does) and the database starts. The password is a made-up test value. It is run with `sh` on a machine with Docker, and it removes everything it makes.
+
+```
+# run the database image twice on a fresh volume that already holds a lost+found folder (what a real disk looks like)
+# 1) data directory = the mount point itself  2) data directory = a sub-folder (what accounts-db-statefulset.yaml does with PGDATA)
+for mode in mountpoint subfolder; do
+  rm -rf /tmp/d11-vol && mkdir -p /tmp/d11-vol/lost+found && chmod 777 /tmp/d11-vol
+  if [ $mode = subfolder ]; then P="-e PGDATA=/var/lib/postgresql/data/pgdata"; else P=""; fi
+  echo "--- data directory in the $mode"
+  docker run -d --name d11-pg $P -e POSTGRES_PASSWORD=testpw-not-real -e POSTGRES_USER=accounts -e POSTGRES_DB=accounts -v /tmp/d11-vol:/var/lib/postgresql/data pgbase:1 >/dev/null
+  sleep 8
+  docker inspect -f 'status={{.State.Status}} exit={{.State.ExitCode}}' d11-pg
+  docker logs d11-pg 2>&1 | grep -E "initdb: error|initdb: detail|initdb: hint|ready to accept" | cut -c1-160
+  if [ $mode = subfolder ]; then
+    docker top d11-pg -o user,pid,args | head -3 | cut -c1-110
+    docker exec d11-pg id -u postgres
+    ls -ld /tmp/d11-vol /tmp/d11-vol/pgdata | awk '{print $1, $3, $4, $NF}'
+  fi
+  docker rm -f d11-pg >/dev/null
+done
+rm -rf /tmp/d11-vol
+```
+
+**What each line does:**
+
+- Lines 1 and 2 are comments: the volume is made to look like a real disk, and the two modes are the data directory at the mount point and in a sub-folder.
+- Line 3 loops over the two modes, `mountpoint` and `subfolder`.
+- Line 4 deletes any old test folder, creates a new one with a `lost+found` folder inside, and makes it writable by everyone (a throwaway test folder).
+- Line 5 sets `P` to `-e PGDATA=/var/lib/postgresql/data/pgdata` in the second mode and to nothing in the first.
+- Line 6 prints which mode is running.
+- Line 7 starts the database container with that setting, a made-up password, the user and database name `accounts`, and the test folder mounted at `/var/lib/postgresql/data`, the image's data folder.
+- Line 8 waits 8 seconds for the start-up to finish or fail.
+- Line 9 prints the container's status and exit code.
+- Line 10 prints only the lines of the container's log that matter: the `initdb` error, detail and hint lines (`initdb` is the program that makes a new database folder) and the line `ready to accept connections`, each cut to 160 characters.
+- Lines 11 to 15 run only in the sub-folder mode: line 12 lists the processes of the container with their user, number and command; line 13 prints the user number of `postgres` inside the container; line 14 lists the owner, group and path of the volume folder and of the `pgdata` folder, keeping only the mode, owner, group and path.
+- Line 16 removes the container. Line 17 ends the loop. Line 18 removes the test folder.
+
+**2. `kubernetes/config/tools/tmpfs_check.py` writes a secret file into a memory-backed folder and shows how it is mounted.** Used in [section 3](11%20config%20secrets%20and%20storage_1.md#3-secrets-encoded-is-not-encrypted), where it is run with `--tmpfs /run/secrets:size=1m,mode=0700` to imitate what Kubernetes does with a mounted Secret. The value written is a made-up test value.
+
+```
+import os
+open("/run/secrets/db_password", "w").write("testpw-not-real")
+for line in open("/proc/mounts"):
+    if "/run/secrets" in line or line.split()[1] == "/":
+        print(line.strip()[:110])
+print("file:", open("/run/secrets/db_password").read())
+```
+
+**What each line does:**
+
+- Line 1 imports `os` (not used further in this file).
+- Line 2 writes the text `testpw-not-real` into the file `/run/secrets/db_password`. The file can only be written because the folder was mounted as a writable `tmpfs`.
+- Line 3 goes through the kernel's list of mounts, `/proc/mounts`.
+- Lines 4 and 5 print the mount lines (cut to 110 characters) for the folder `/run/secrets` and for the root `/`, so that the two can be compared: the root is the container's layered file system on disk, the secrets folder is `tmpfs`, in memory.
+- Line 6 reads the file back and prints it, to show the content is there.
+
+**3. `kubernetes/config/accounts-db-configmap.yaml` is the ConfigMap that gives the database container its user name and database name.** Used in [section 6](11%20config%20secrets%20and%20storage_3.md#6-statefulsets-why-a-database-is-not-a-deployment) (the StatefulSet reads it with `envFrom`) and explained in [section 2](11%20config%20secrets%20and%20storage_1.md#2-configmaps-environment-variables-against-mounted-files). It is shown in full here so the doc can be followed without any other file.
+
+```
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: accounts-db-config
+  namespace: accounts-dev
+  labels:
+    app.kubernetes.io/name: accounts-db
+    app.kubernetes.io/part-of: accounts
+data:
+  POSTGRES_USER: "accounts"
+  POSTGRES_DB: "accounts"
+```
+
+**What each line does:**
+
+- Line 1 says this object uses the core API group, version `v1`.
+- Line 2 says its kind is a ConfigMap, a named bag of plain settings.
+- Lines 3 to 8 are the metadata: line 4 names it `accounts-db-config`, line 5 puts it in the namespace `accounts-dev`, and lines 6 to 8 are two labels (`app.kubernetes.io/name: accounts-db` and `app.kubernetes.io/part-of: accounts`) that tag it as belonging to the database of the accounts system.
+- Line 9 starts the `data` block, the settings themselves.
+- Line 10 sets `POSTGRES_USER` to `accounts`, the user name the PostgreSQL image creates on first start.
+- Line 11 sets `POSTGRES_DB` to `accounts`, the name of the database it creates. The password is not here, because a password belongs in a Secret (`accounts-db-credentials`), not in a ConfigMap.
+
+### Connecting back
+
+The simple version compared the first script to a parking test and the second to a note on a whiteboard. In the first, the data directory on the line of the space is refused because of the `lost+found` folder, and the sub-folder is accepted: this is why the StatefulSet sets `PGDATA`. In the second, the secret is a file in a mount whose type is `tmpfs`, so it lives in memory. Both files are on the page in full; the outputs are in [section 6](11%20config%20secrets%20and%20storage_3.md#6-statefulsets-why-a-database-is-not-a-deployment) and [section 3](11%20config%20secrets%20and%20storage_1.md#3-secrets-encoded-is-not-encrypted).

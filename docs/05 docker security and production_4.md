@@ -1,6 +1,6 @@
 # 05 — Docker security and production use, part 4 of 4: the hardened Accounts API, how it was captured, and the questions
 
-Parts 1 to 3 ([part 1](05%20docker%20security%20and%20production_1.md), [part 2](05%20docker%20security%20and%20production_2.md), [part 3](05%20docker%20security%20and%20production_3.md)) tried each lock and each habit on its own. This last part puts all of them on the real Accounts API at once, with the database behind it ([section 9](#9-the-hardened-accounts-api-image-and-compose-file)), and then says exactly what ran for real, what was a stand-in, what was a labelled sample and what was not run ([section 10](#10-how-the-output-in-this-doc-was-actually-captured)), and gives the interview questions and the eight solved practice questions ([section 11](#11-interview-questions-and-practice-questions)).
+Parts 1 to 3 ([part 1](05%20docker%20security%20and%20production_1.md), [part 2](05%20docker%20security%20and%20production_2.md), [part 3](05%20docker%20security%20and%20production_3.md)) tried each lock and each habit on its own. This last part puts all of them on the real Accounts API at once, with the database behind it ([section 9](#9-the-hardened-accounts-api-image-and-compose-file)), and then says exactly what ran for real, what was a stand-in, what was a labelled sample and what was not run ([section 11](#11-how-the-output-in-this-doc-was-actually-captured)), and gives the interview questions and the eight solved practice questions ([section 12](#12-interview-questions-and-practice-questions)).
 
 **Common questions about this part, and where each one is answered:**
 
@@ -9,8 +9,9 @@ Parts 1 to 3 ([part 1](05%20docker%20security%20and%20production_1.md), [part 2]
 - What went wrong the first time I started it, and why? → [section 9](#9-the-hardened-accounts-api-image-and-compose-file)
 - What happens when the hardened container really crashes? → [section 9](#9-the-hardened-accounts-api-image-and-compose-file)
 - What is still **not** protected in this setup? → [section 9](#9-the-hardened-accounts-api-image-and-compose-file)
-- What was real, what was a stand-in, what was a sample? → [section 10](#10-how-the-output-in-this-doc-was-actually-captured)
-- What would an interviewer ask about Docker security and production, and what are the short answers? → [section 11](#11-interview-questions-and-practice-questions)
+- What was real, what was a stand-in, what was a sample? → [section 11](#11-how-the-output-in-this-doc-was-actually-captured)
+- What would an interviewer ask about Docker security and production, and what are the short answers? → [section 12](#12-interview-questions-and-practice-questions)
+- Where is every helper file of this doc shown in full, line by line? → [section 10](#10-every-helper-file-of-this-doc-in-full)
 
 ---
 
@@ -444,7 +445,497 @@ The simple version said the finished setup is the whole lock set plus proof that
 
 ---
 
-## 10. How the output in this doc was actually captured
+## 10. Every helper file of this doc, in full
+
+### Simple version
+
+The hardening work of this doc used a handful of small files that were only mentioned by name in the sections that ran them: the real Dockerfile, the two ignore files, the made-up secret, and twelve tiny helper programs that poke at the container and print what the kernel answers. This section shows every one of them complete, with its path, and says what each line does and in which section it was used. After reading it you can recreate the folder `docker/hardened/` from this doc alone. The files that are already shown in full in their own sections (`Dockerfile.hardened.offline`, `compose.hardened.yaml`, `entrypoint.py` and the other helpers) are not repeated.
+
+### Real-life example
+
+After the locks were fitted to the house (doors, a fuse box, a key safe), the workshop kept a drawer of small testers: a tester that tries every door, a meter that counts how long a job took, a thing that fills the bin until it is full. The drawer is opened here and each tester is laid out and explained, because a tester you cannot read is a tester you cannot trust.
+
+### Real-world use case
+
+Teams that harden an image keep this kind of probe next to the Dockerfile: a smoke test that proves the app still works after the locks went on, a probe that shows which system calls and capabilities are really blocked, and a limit tester that proves a memory, CPU or process limit does what the file says. They are small on purpose, so a reviewer can read them in a minute.
+
+### Technical deep dive
+
+All files are under `docker/hardened/` of [section 1](05%20docker%20security%20and%20production_1.md#1-what-doc-05-adds-and-where-it-lives-the-folder-after-doc-05). Lines are counted from 1 at the top of each file. Nothing here is run again: the outputs are in the sections named under each file.
+
+**1. `docker/hardened/Dockerfile.hardened` is the real hardened Dockerfile, written for a machine with internet.** It was not run here; [section 2](05%20docker%20security%20and%20production_1.md#2-running-as-a-non-root-user) shows `Dockerfile.hardened.offline`, the file that was built and run, which differs only in the base image and in installing from a local folder of wheel files.
+
+```
+# the hardened Accounts API for a machine with internet. NOT run in this session: the machine could not reach docker hub.
+# Dockerfile.hardened.offline is the same file with the stand-in base and the local wheels folder, and that one was built and run.
+# pin the base to a tag now, and to a digest (FROM python:3.13-slim@sha256:...) once your pipeline records it
+FROM python:3.13-slim AS builder
+WORKDIR /build
+COPY requirements.txt .
+RUN pip install --no-cache-dir --prefix=/install -r requirements.txt
+
+FROM python:3.13-slim
+ENV PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1
+
+RUN groupadd --system --gid 10001 app \
+ && useradd --system --uid 10001 --gid app --no-create-home --shell /usr/sbin/nologin app
+
+WORKDIR /code
+# the app writes two log files next to its code (relative paths). /code stays read only for the app user,
+# so each file is a link into /data, the one folder the app user owns (mount a volume there)
+RUN mkdir /data && chown 10001:10001 /data \
+ && ln -s /data/transfer_audit.log /code/transfer_audit.log \
+ && ln -s /data/payment_receipts.log /code/payment_receipts.log
+COPY --from=builder /install /usr/local
+# the code stays owned by root and is only readable by the app user
+COPY app ./app
+COPY entrypoint.py /usr/local/bin/entrypoint.py
+
+LABEL org.opencontainers.image.title="accounts-api hardened"
+EXPOSE 8000
+USER 10001:10001
+HEALTHCHECK --interval=10s --timeout=3s --start-period=5s --retries=3 \
+  CMD ["python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/docs', timeout=2)"]
+ENTRYPOINT ["python3", "/usr/local/bin/entrypoint.py"]
+CMD ["python3", "-m", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+```
+
+**What each line does:**
+
+- Lines 1 to 3 are comments: this is the version for a machine with internet; the offline file is its twin; pin the base to a tag now and to a digest later ([section 7](05%20docker%20security%20and%20production_3.md#7-pinning-base-image-versions-and-digests)).
+- Line 4 starts the build stage from `python:3.13-slim`; line 5 sets its working folder; line 6 copies the pinned package list; line 7 installs the packages into `/install` without pip's cache.
+- Line 9 starts the final image from the same base. Lines 10 and 11 set two Python variables (output is not buffered; no `.pyc` files are written).
+- Lines 13 and 14 create a group and a user named `app` with the fixed number 10001: `--system` makes a service account, `--no-create-home` skips a home folder, and `/usr/sbin/nologin` means nobody can log in as it.
+- Line 16 sets the working folder `/code`.
+- Lines 17 and 18 are comments: the app writes two log files next to its code, but `/code` is read-only for the app user, so each file becomes a link into `/data`.
+- Lines 19 to 21 create `/data`, give it to uid 10001, and create the two links `transfer_audit.log` and `payment_receipts.log` in `/code` that point into `/data`. A volume mounted on `/data` is then the only place the app can write ([section 2](05%20docker%20security%20and%20production_1.md#2-running-as-a-non-root-user)).
+- Line 22 copies the installed packages from the build stage. Line 23 is a comment: the code stays owned by root and readable by the app user, so the app cannot change its own code.
+- Line 24 copies the app code; line 25 copies the entry script that turns `*_FILE` settings into values ([section 5](05%20docker%20security%20and%20production_2.md#5-secrets-what-not-to-do-and-what-to-do)).
+- Line 27 adds a label with the image title; line 28 documents port 8000.
+- Line 29 switches to the user 10001 and group 10001 for everything that follows, including the running program.
+- Lines 30 and 31 are the health check, the same as in [doc 02 section 10](02%20dockerfiles%20and%20images_4.md#10-the-dockerfile-for-the-fastapi-app-line-by-line).
+- Line 32 makes `entrypoint.py` the entry point; line 33 is its default argument list, the uvicorn command.
+
+**2. `docker/hardened/.dockerignore` keeps these files out of the build context.** The context is this folder; the file stops secrets and test files from being sent to the builder or copied into a layer ([doc 02 section 7](02%20dockerfiles%20and%20images_3.md#7-the-dockerignore-file-what-stays-out-of-the-build)).
+
+```
+.env
+*.log
+__pycache__/
+*.pyc
+tests/
+Dockerfile*
+compose*.yaml
+secrets/
+.dockerignore
+```
+
+**What each line does:**
+
+- Line 1 excludes `.env` files; line 2 excludes logs; lines 3 and 4 exclude Python cache folders and compiled files.
+- Line 5 excludes a `tests/` folder.
+- Line 6 excludes every `Dockerfile*` and line 7 every `compose*.yaml`: build recipes are not part of an image.
+- Line 8 excludes the `secrets/` folder: the most important line of the file, because a secret that enters the context can end up in a layer ([section 5](05%20docker%20security%20and%20production_2.md#5-secrets-what-not-to-do-and-what-to-do)).
+- Line 9 excludes `.dockerignore` itself.
+
+**3. `docker/hardened/secrets/.gitignore` keeps real secret files out of git.**
+
+```
+# real secret files live here, named without .example, and are never committed
+*.txt
+```
+
+**What each line does:**
+
+- Line 1 is a comment: real secret files live here, named without `.example`, and are never committed.
+- Line 2 ignores every `.txt` file in the folder. The `.example` files end in `.example`, not `.txt`, so they are committed.
+
+**4. `docker/hardened/secrets/secret_key.txt.example` and `secret_key.txt` hold a made-up signing key.** Both files have the same one line, and the value is **made up for this doc**: a test value, never a real credential. The `.example` file is the one that would be committed; `secret_key.txt` has the same content and is the file the runs read: it is mounted into the container as `/run/secrets/secret_key` ([section 5](05%20docker%20security%20and%20production_2.md#5-secrets-what-not-to-do-and-what-to-do)). Nothing real is ever put in files like these.
+
+```
+secret-key-made-up-for-the-doc-0123456789abcdef
+```
+
+```
+secret-key-made-up-for-the-doc-0123456789abcdef
+```
+
+**What each line does:**
+
+- Line 1 of each file is the whole secret: one line of text with no quotes and no name. The program reads the file and uses its content as the value of `SECRET_KEY`. The entry point strips the line ending when it reads the file ([section 5](05%20docker%20security%20and%20production_2.md#5-secrets-what-not-to-do-and-what-to-do)).
+
+**5. `docker/hardened/tools/smoke_test.py` is a short real conversation with the API.** It proves that the hardened container still does its job. Used in [section 2](05%20docker%20security%20and%20production_1.md#2-running-as-a-non-root-user), [section 4](05%20docker%20security%20and%20production_2.md#4-resource-limits-memory-cpu-and-process-count) and [section 5](05%20docker%20security%20and%20production_2.md#5-secrets-what-not-to-do-and-what-to-do); it runs on the host and talks to the published port.
+
+```
+"""
+smoke_test.py: a short real conversation with the Accounts API, using only the standard library.
+
+usage: python3 smoke_test.py BASE_URL API_KEY
+steps: register a user, log in, create two accounts, move money, read an account back
+the user name and the password are made up, and a new user name is used on every run
+"""
+import json
+import sys
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+
+base, api_key = sys.argv[1], sys.argv[2]
+user = f"smoke{int(time.time())}"
+
+
+def call(method, path, body=None, headers=None, form=False):
+    data = None
+    headers = dict(headers or {})
+    if body is not None:
+        data = urllib.parse.urlencode(body).encode() if form else json.dumps(body).encode()
+        headers["Content-Type"] = "application/x-www-form-urlencoded" if form else "application/json"
+    request = urllib.request.Request(base + path, data=data, headers=headers, method=method)
+    try:
+        with urllib.request.urlopen(request, timeout=10) as response:
+            return response.status, json.loads(response.read() or b"null")
+    except urllib.error.HTTPError as error:
+        return error.code, json.loads(error.read() or b"null")
+
+
+status, body = call("POST", "/register", {"username": user, "password": "pw-not-real-123"})
+print("register    ", status, body)
+status, body = call("POST", "/token", {"username": user, "password": "pw-not-real-123"}, form=True)
+print("login       ", status, "token received:", "access_token" in body)
+auth = {"Authorization": "Bearer " + body["access_token"]}
+status, first = call("POST", "/accounts", {"holder": "Asha", "balance": 100}, auth)
+print("account 1   ", status, first)
+status, second = call("POST", "/accounts", {"holder": "Ravi", "balance": 20}, auth)
+print("account 2   ", status, second)
+status, body = call("POST", "/transfers", {"from_account_id": first["id"], "to_account_id": second["id"], "amount": 25},
+                    {"X-API-Key": api_key})
+print("transfer    ", status, body)
+status, body = call("GET", f"/accounts/{second['id']}")
+print("read back   ", status, body)
+```
+
+**What each line does:**
+
+- Lines 1 to 7 are a docstring (the text between triple quotes): what the file is for, how to run it (`python3 smoke_test.py BASE_URL API_KEY`), and the steps.
+- Lines 8 to 13 import only standard modules: `json`, `sys`, `time`, and the URL tools.
+- Line 15 reads the base URL and the API key from the command line.
+- Line 16 makes a new user name from the clock (`smoke` plus the seconds), so each run registers a new user.
+- Lines 19 to 30 define `call`: it builds a request (a JSON body or a form-encoded body when `form=True`), sends it with a 10-second limit, and returns the status number and the decoded answer. An HTTP error such as 401 is caught and returned the same way, so a failure is printed and not raised.
+- Lines 33 and 34 register the user (the password is made up). Lines 35 and 36 log in with the form format the token route expects, and print whether a token arrived.
+- Line 37 builds the `Authorization: Bearer ...` header from the token.
+- Lines 38 to 41 create two accounts, Asha with 100 and Ravi with 20.
+- Lines 42 to 44 move 25 from the first to the second; this route needs the `X-API-Key` header, not the token.
+- Lines 45 and 46 read the second account back and print it.
+
+**6. `docker/hardened/tools/check_token.py` proves which signing key the running API uses.** Used in [section 5](05%20docker%20security%20and%20production_2.md#5-secrets-what-not-to-do-and-what-to-do). It needs the PyJWT package on the machine that runs it (`pip install PyJWT`).
+
+```
+"""
+check_token.py: prove which signing key a running Accounts API really uses.
+
+usage: python3 check_token.py BASE_URL KEY_TO_TEST
+steps: log in as a user (made-up name and password), then try to verify the token with the key given
+the app signs its login tokens with SECRET_KEY, so only the right key verifies the token
+"""
+import json
+import sys
+import time
+import urllib.parse
+import urllib.request
+
+import jwt
+
+base, key = sys.argv[1], sys.argv[2]
+user = f"check{int(time.time())}"
+
+
+def post(path, body, form=False):
+    data = urllib.parse.urlencode(body).encode() if form else json.dumps(body).encode()
+    ctype = "application/x-www-form-urlencoded" if form else "application/json"
+    request = urllib.request.Request(base + path, data=data, headers={"Content-Type": ctype})
+    return json.loads(urllib.request.urlopen(request, timeout=10).read())
+
+
+post("/register", {"username": user, "password": "pw-not-real-123"})
+token = post("/token", {"username": user, "password": "pw-not-real-123"}, form=True)["access_token"]
+try:
+    claims = jwt.decode(token, key, algorithms=["HS256"])
+    print("token verified with the key you gave: sub =", claims["sub"])
+except jwt.InvalidSignatureError:
+    print("token does NOT verify with the key you gave")
+```
+
+**What each line does:**
+
+- Lines 1 to 7 are the docstring: log in as a user, then try to verify the token with a key given on the command line; only the key the app signs with can do it.
+- Lines 8 to 14 import the standard modules and `jwt`.
+- Line 16 takes the base URL and the key to test; line 17 makes a new user name from the clock.
+- Lines 20 to 24 define `post`: it sends a JSON body, or a form body when `form=True`, and returns the decoded answer.
+- Line 27 registers the user; line 28 logs in and keeps the `access_token`.
+- Lines 29 to 33 try to decode the token with the key given and the algorithm `HS256`. If the signature matches, line 31 prints the user name from the token; if not, `InvalidSignatureError` is caught and line 33 says it does not verify.
+
+**7. `docker/hardened/tools/mounts.py` prints the file system type and flags of two mount points.** Used in [section 2](05%20docker%20security%20and%20production_1.md#2-running-as-a-non-root-user) and [section 3](05%20docker%20security%20and%20production_1.md#3-read-only-file-systems-capabilities-and-no-new-privileges) to show `ro` on `/` and `noexec,nosuid` on a `--tmpfs /tmp`.
+
+```
+# print the file system type and the plain flags (without the long path options) of two mount points
+for line in open("/proc/mounts"):
+    device, point, kind, options = line.split()[:4]
+    if point in ("/", "/tmp"):
+        flags = [o for o in options.split(",") if "=" not in o]
+        print(point, kind, ",".join(flags))
+```
+
+**What each line does:**
+
+- Line 1 is a comment. Line 2 loops over the lines of `/proc/mounts`, the kernel's list of mounted file systems.
+- Line 3 takes the first four fields of a line: the device, the mount point, the type and the option list.
+- Line 4 keeps only the root `/` and `/tmp`.
+- Line 5 splits the options at commas and drops those with an `=` in them (the long path options of the container's layered file system), leaving the plain flags such as `ro`, `nosuid`, `noexec`.
+- Line 6 prints the point, the type and the flags.
+
+**8. `docker/hardened/tools/capprobe.py` tries five things that need a capability.** Used in [section 3](05%20docker%20security%20and%20production_1.md#3-read-only-file-systems-capabilities-and-no-new-privileges): it was run as root with the default capabilities (four of the five work, setting the clock fails) and again with capabilities dropped.
+
+```
+# try five things that need a capability, and print ok or the error
+import os
+import socket
+import time
+
+
+def attempt(label, fn):
+    try:
+        fn()
+        print(f"{label}: ok")
+    except OSError as exc:
+        print(f"{label}: {type(exc).__name__}: {exc.strerror}")
+
+
+attempt("chown a file to uid 1234 (CHOWN)", lambda: os.chown("/etc/passwd", 1234, 1234))
+attempt("open a raw network socket (NET_RAW)", lambda: socket.socket(socket.AF_INET, socket.SOCK_RAW, socket.IPPROTO_ICMP))
+attempt("create a device file (MKNOD)", lambda: os.mknod("/tmp/null2", 0o600 | 0o020000, os.makedev(1, 3)))
+attempt("set the system clock (SYS_TIME)", lambda: time.clock_settime(time.CLOCK_REALTIME, time.time()))
+# chroot last: it changes what the path /tmp means for every later line
+attempt("change the root folder with chroot (SYS_CHROOT)", lambda: os.chroot("/tmp"))
+```
+
+**What each line does:**
+
+- Lines 1 to 4 are a comment and the imports.
+- Lines 7 to 12 define `attempt`: it calls the function it is given; if no error happens it prints `ok`, otherwise it prints the error name and the kernel's message.
+- Line 15 tries to give `/etc/passwd` to user 1234 (needs `CHOWN`).
+- Line 16 opens a raw network socket for ICMP (needs `NET_RAW`, the one `ping` uses).
+- Line 17 creates a character device file `/tmp/null2` with the numbers 1 and 3 (the numbers of `/dev/null`; needs `MKNOD`).
+- Line 18 sets the system clock to the time it just read (needs `SYS_TIME`; the clock is not really changed, because it is the same time).
+- Line 19 is a comment: chroot goes last because it changes what `/tmp` means for any later line.
+- Line 20 changes the root folder to `/tmp` (needs `SYS_CHROOT`).
+
+**9. `docker/hardened/tools/seccomp_probe.py` calls three system calls directly.** Used in [section 3](05%20docker%20security%20and%20production_1.md#3-read-only-file-systems-capabilities-and-no-new-privileges) to show the default seccomp filter at work (this machine is x86-64, which the call numbers below belong to).
+
+```
+# call three system calls directly, and print what the kernel answers
+import ctypes
+import errno
+import os
+
+libc = ctypes.CDLL(None, use_errno=True)
+SYS_KEYCTL, SYS_ADD_KEY, SYS_REBOOT = 250, 248, 169
+
+
+def call(label, number, *args):
+    ctypes.set_errno(0)
+    result = libc.syscall(number, *args)
+    code = ctypes.get_errno()
+    answer = "no error" if result != -1 else f"error {code} {errno.errorcode.get(code, '?')} ({os.strerror(code)})"
+    print(f"{label}: {answer}")
+
+
+# keyctl(KEYCTL_GET_KEYRING_ID, KEY_SPEC_SESSION_KEYRING): asks for the id of the session keyring
+call("keyctl  (kernel key store)", SYS_KEYCTL, 0, ctypes.c_long(-3), 0)
+# add_key with an empty type: a harmless call that is rejected for a different reason when it is allowed to run
+call("add_key (kernel key store)", SYS_ADD_KEY, 0, 0, 0, 0, 0)
+# reboot with a zero magic number: the kernel refuses it for lack of the SYS_BOOT capability, with or without seccomp
+call("reboot  (needs SYS_BOOT)  ", SYS_REBOOT, 0, 0, 0, 0)
+```
+
+**What each line does:**
+
+- Line 1 is a comment. Lines 2 to 4 import `ctypes` (calls C functions), `errno` (error names) and `os`.
+- Line 6 loads the C library of the running process; `use_errno=True` lets Python read the kernel's error number afterwards.
+- Line 7 names the numbers of three system calls on x86-64 Linux: `keyctl` 250, `add_key` 248 and `reboot` 169.
+- Lines 10 to 15 define `call`: it clears the error number (line 11), makes the raw system call (line 12), reads the error number (line 13), builds the answer text (line 14: `no error`, or the number, name and text of the error) and prints it (line 15).
+- Lines 18 and 19: `keyctl` asks for the id of the session keyring.
+- Lines 20 and 21: `add_key` with empty arguments; when the call is allowed to run, the kernel rejects it for a different reason (bad address), which proves the filter was not the cause.
+- Lines 22 and 23: `reboot` with a zero magic number; the kernel refuses it for lack of the capability `SYS_BOOT`, with or without seccomp.
+
+**10. `docker/hardened/tools/burn.py` does a fixed amount of work and shows how often the kernel paused the container.** Used in [section 4](05%20docker%20security%20and%20production_2.md#4-resource-limits-memory-cpu-and-process-count) with `--cpus` set low.
+
+```
+# do a fixed amount of work and print how long it took, then show how often the kernel paused the container
+import pathlib
+import time
+
+start = time.perf_counter()
+cpu_start = time.process_time()
+total = 0
+for number in range(12_000_000):
+    total += number * number % 7
+elapsed = time.perf_counter() - start
+cpu_used = time.process_time() - cpu_start
+print(f"wall clock {elapsed:.1f} s, cpu time used {cpu_used:.1f} s")
+for line in pathlib.Path("/sys/fs/cgroup/cpu/cpu.stat").read_text().splitlines():
+    if line.split()[0] in ("nr_periods", "nr_throttled"):
+        print(line)
+```
+
+**What each line does:**
+
+- Lines 1 to 3 are a comment and imports. Lines 5 and 6 read the clock and the CPU time at the start.
+- Lines 7 to 9 do the work: twelve million rounds of a multiplication and a remainder (`12_000_000` is twelve million; the underscores are only for reading).
+- Lines 10 and 11 compute the wall-clock time passed and the CPU time really used.
+- Line 12 prints both. With a CPU limit, the wall-clock time is longer than the CPU time, because the kernel pauses the container.
+- Lines 13 to 15 read `/sys/fs/cgroup/cpu/cpu.stat` (this engine uses the older cgroup layout, see [section 4](05%20docker%20security%20and%20production_2.md#4-resource-limits-memory-cpu-and-process-count)) and print two lines: `nr_periods` (how many scheduling periods passed) and `nr_throttled` (in how many of them the container was paused).
+
+**11. `docker/hardened/tools/forkers.py` starts child processes until the kernel says no.** Used in [section 4](05%20docker%20security%20and%20production_2.md#4-resource-limits-memory-cpu-and-process-count) with `--pids-limit 20`.
+
+```
+# start child processes until the kernel says no, then report how many it allowed
+import os
+import time
+
+children = []
+try:
+    for number in range(1, 200):
+        pid = os.fork()
+        if pid == 0:
+            time.sleep(3)
+            os._exit(0)
+        children.append(pid)
+except BlockingIOError as exc:
+    print(f"fork number {number} was refused: {exc.strerror} (errno {exc.errno})")
+print(f"children started before the refusal: {len(children)}")
+for pid in children:
+    os.waitpid(pid, 0)
+```
+
+**What each line does:**
+
+- Lines 1 to 3 are a comment and imports. Line 5 makes an empty list for the children.
+- Lines 6 to 12: a `try` block loops from 1 to 199; `os.fork()` makes a copy of the program. In the copy (`pid == 0`) the program sleeps 3 seconds and ends with `os._exit(0)`; in the original the child's number is saved.
+- Lines 13 and 14: when the kernel refuses a new process, Python raises `BlockingIOError`; the loop number and the kernel's message are printed.
+- Line 15 prints how many children were started before the refusal.
+- Lines 16 and 17 wait for every child to end, so no zombie is left behind.
+
+**12. `docker/hardened/tools/spam.py` writes 300 numbered log lines of about 100 characters.** Used in [section 8](05%20docker%20security%20and%20production_3.md#8-what-production-expects-logs-to-stdout-health-checks-restart-policies) to compare the default logging (no size limit) with a limited log driver.
+
+```
+# write 300 numbered log lines of about 100 characters to stdout
+for number in range(300):
+    print(f"line {number:04d} " + "x" * 90, flush=True)
+```
+
+**What each line does:**
+
+- Line 1 is a comment. Line 2 loops 300 times.
+- Line 3 prints `line `, the number padded with zeros to four digits (`0007`), a space and 90 letters `x`, with `flush=True` so each line leaves the program at once. Each line is about 100 characters long.
+
+**13. `docker/hardened/tools/filelogger.py` logs the wrong way and the right way in the same program.** Used in [section 8](05%20docker%20security%20and%20production_3.md#8-what-production-expects-logs-to-stdout-health-checks-restart-policies): `docker logs` shows only the stdout lines, and `docker diff` shows the file as a change in the container.
+
+```
+# a program that logs the wrong way (to a file inside the container) and the right way (to stdout)
+import sys
+import time
+
+with open("/tmp/app.log", "a") as handle:
+    for number in range(3):
+        handle.write(f"to the file: line {number}\n")
+        handle.flush()
+        print(f"to stdout: line {number}", flush=True)
+        time.sleep(0.2)
+```
+
+**What each line does:**
+
+- Line 1 is a comment. Lines 2 and 3 import `sys` and `time` (`sys` is not used by the file).
+- Line 5 opens `/tmp/app.log` for appending, inside the container.
+- Lines 6 to 10 run three times: write a line to the file and flush it to disk (the wrong way: nobody reads that file), print a line to standard output (the right way: Docker collects it), and wait 0.2 seconds.
+
+**14. `docker/hardened/tools/psz.py` lists processes with their state, to find zombies.** Used in [section 8](05%20docker%20security%20and%20production_3.md#8-what-production-expects-logs-to-stdout-health-checks-restart-policies): without `--init` a finished child stays as a zombie, state `Z`.
+
+```
+# list processes with their state letter (Z means zombie) by reading /proc
+import os
+
+for pid in sorted(int(p) for p in os.listdir("/proc") if p.isdigit()):
+    try:
+        text = open(f"/proc/{pid}/stat").read()
+    except OSError:
+        continue
+    name = text[text.index("(") + 1:text.rindex(")")]
+    state, parent = text[text.rindex(")") + 2:].split()[:2]
+    print(f"pid {pid:3} parent {parent:3} state {state}  {name}")
+```
+
+**What each line does:**
+
+- Line 1 is a comment. Line 2 imports `os`.
+- Line 4 lists the numeric folder names of `/proc` (one per process) in order.
+- Lines 5 to 8 read `/proc/<pid>/stat` and skip the process if it ended in the meantime.
+- Line 9 takes the program name, which sits between the first `(` and the last `)`.
+- Line 10 takes what follows the closing bracket: the first field is the state letter (`S` sleeping, `R` running, `Z` zombie), the second is the parent's number.
+- Line 11 prints the number, the parent, the state and the name.
+
+**15. `docker/hardened/tools/sleeper.py` is a program with no signal handler that just waits.** Used in [section 8](05%20docker%20security%20and%20production_3.md#8-what-production-expects-logs-to-stdout-health-checks-restart-policies): as process 1 it ignores the stop signal, so `docker stop` waits for its whole timeout and then kills it.
+
+```
+# a program with no signal handler that just waits
+import os
+import time
+
+print("sleeper started as process", os.getpid(), flush=True)
+time.sleep(600)
+```
+
+**What each line does:**
+
+- Line 1 is a comment. Lines 2 and 3 import `os` and `time`.
+- Line 5 prints its own process number, with `flush=True` so the line reaches the log at once.
+- Line 6 sleeps 600 seconds. It never installs a handler for the stop signal, which is the point of the test.
+
+**16. `docker/hardened/tools/inspect_hardening.sh` prints the hardening settings Docker stored for one container.** Used in [section 9](#9-the-hardened-accounts-api-image-and-compose-file) on the container started with `compose.hardened.yaml`. It is a shell file with one `docker inspect` command: the text in quotes is a Go template, in which `{{.Name}}` pieces are replaced by values of the container's JSON.
+
+```
+# print the hardening settings docker stored for one container
+c=$1
+docker inspect "$c" --format 'user              {{.Config.User}}
+read-only root    {{.HostConfig.ReadonlyRootfs}}
+tmpfs             {{.HostConfig.Tmpfs}}
+cap_drop          {{.HostConfig.CapDrop}}
+cap_add           {{.HostConfig.CapAdd}}
+security_opt      {{.HostConfig.SecurityOpt}}
+memory            {{.HostConfig.Memory}} bytes (swap {{.HostConfig.MemorySwap}})
+cpus (nano)       {{.HostConfig.NanoCpus}}
+pids limit        {{.HostConfig.PidsLimit}}
+init              {{.HostConfig.Init}}
+restart policy    {{.HostConfig.RestartPolicy.Name}}
+log driver        {{.HostConfig.LogConfig.Type}} {{.HostConfig.LogConfig.Config}}
+stop timeout      {{.Config.StopTimeout}}
+health            {{.State.Health.Status}}'
+```
+
+**What each line does:**
+
+- Line 1 is a comment. Line 2 saves the first argument (the container name) in `c`.
+- Line 3 runs `docker inspect` on the container with a format text, and prints the user it runs as. Lines 4 to 16 continue the same quoted text, one setting per line: read-only root file system, tmpfs mounts, dropped and added capabilities, security options, the memory limit and swap, the CPU limit (in billionths of a CPU), the process limit, whether an init process is used, the restart policy, the log driver and its options, the stop timeout, and the health status. The last line closes the quote.
+
+### Connecting back
+
+The simple version said the drawer holds testers you can read. The Dockerfile is the house itself, the two ignore files keep secrets out of the build and out of git, the made-up key is the one safe key, and the twelve small programs are the testers: one tries every door (`capprobe.py`), one asks the kernel questions (`seccomp_probe.py`), one counts a job (`burn.py`), one fills the bin (`forkers.py`, `spam.py`), and so on. Every lock of this doc was proved with one of them, and every one is now on the page in full.
+
+---
+
+## 11. How the output in this doc was actually captured
 
 ### Simple version
 
@@ -475,7 +966,7 @@ A reader who copies a command from a doc needs to know whether it was proven. A 
 | digests, the moved tag, the three `FROM` styles, pip hashes (good and wrong) | [section 7](05%20docker%20security%20and%20production_3.md#7-pinning-base-image-versions-and-digests) |
 | log drivers, log reading, file against stdout, rotation, restart policies, health without restart, zombies, signals, graceful stop, kill against stop | [section 8](05%20docker%20security%20and%20production_3.md#8-what-production-expects-logs-to-stdout-health-checks-restart-policies) |
 | the hardened Compose start (two failures, then success), inspect, kernel status, write tests, six requests, audit file, crash restart, stop | [section 9](#9-the-hardened-accounts-api-image-and-compose-file) |
-| the eight practice questions, printed by `docs/05/practice/gen.py` | the practice file ([section 11](#11-interview-questions-and-practice-questions)) |
+| the eight practice questions, printed by `docs/05/practice/gen.py` | the practice file ([section 12](#12-interview-questions-and-practice-questions)) |
 
 **3. What was a stand-in.**
 
@@ -516,7 +1007,7 @@ The simple version said that most of the doc was run, two images were stand-ins,
 
 ---
 
-## 11. Interview questions and practice questions
+## 12. Interview questions and practice questions
 
 ### Simple version
 

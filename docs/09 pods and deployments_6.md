@@ -4,15 +4,15 @@
 
 **Common questions about this part, and where each one is answered:**
 
-- Which results in this doc are real, which are simulations and which are documentation samples? → [section 10](#10-how-the-output-in-this-doc-was-actually-captured)
-- What surprised me while capturing, and what did I keep on purpose? → [section 10](#10-how-the-output-in-this-doc-was-actually-captured)
-- Which Kubernetes version were the manifests validated against? → [section 10](#10-how-the-output-in-this-doc-was-actually-captured)
-- What are the interview questions on Pods, ReplicaSets, Deployments, probes and resources, with short answers? → [section 11](#11-interview-questions-and-practice-questions)
-- What are the eight practice questions and how do I run them? → [section 11](#11-interview-questions-and-practice-questions)
+- Which results in this doc are real, which are simulations and which are documentation samples? → [section 11](#11-how-the-output-in-this-doc-was-actually-captured)
+- What surprised me while capturing, and what did I keep on purpose? → [section 11](#11-how-the-output-in-this-doc-was-actually-captured)
+- Which Kubernetes version were the manifests validated against? → [section 11](#11-how-the-output-in-this-doc-was-actually-captured)
+- What are the interview questions on Pods, ReplicaSets, Deployments, probes and resources, with short answers? → [section 12](#12-interview-questions-and-practice-questions)
+- What are the eight practice questions and how do I run them? → [section 12](#12-interview-questions-and-practice-questions)
 
 ---
 
-## 10. How the output in this doc was actually captured
+## 11. How the output in this doc was actually captured
 
 ### Simple version
 
@@ -28,7 +28,7 @@ When your own cluster shows something different from a tutorial, the first quest
 
 ### Technical deep dive
 
-**1. The tools, and the Kubernetes version.** The machine has Docker 29.10.2 (shared with other jobs, only containers with the prefix `d09-` and host ports 20900 to 20999 were used), Python 3.13 and a virtualenv with `kubernetes` 37.0.3 (the official client), `kubernetes-validate` 1.37.0 and PyYAML 6.0.5. There is **no `kubectl`, no `kind`, no `minikube` and no cluster** ([doc 08 section 11](08%20kubernetes%20fundamentals_5.md#11-how-the-output-in-this-doc-was-actually-captured) has the search). Every manifest was validated against Kubernetes **1.34** and **1.37**, in `--strict` mode. The machine uses **cgroup version 1**, which changes a file name in the memory and CPU runs ([section 8](09%20pods%20and%20deployments_5.md#8-resource-requests-and-limits-and-oomkilled)). The stand-in base image `pybase:2` (a Python 3.13 root file system) was used where a small Python image was needed; `accounts-api:1.0` is the real Accounts API image of [doc 02](02%20dockerfiles%20and%20images_4.md#10-the-dockerfile-for-the-fastapi-app-line-by-line).
+**1. The tools, and the Kubernetes version.** The machine has Docker 29.10.2 (shared with other jobs, only containers with the prefix `d09-` and host ports 20900 to 20999 were used), Python 3.13 and a virtualenv with `kubernetes` 37.0.3 (the official client), `kubernetes-validate` 1.37.0 and PyYAML 6.0.5. There is **no `kubectl`, no `kind`, no `minikube` and no cluster** ([doc 08 section 12](08%20kubernetes%20fundamentals_5.md#12-how-the-output-in-this-doc-was-actually-captured) has the search). Every manifest was validated against Kubernetes **1.34** and **1.37**, in `--strict` mode. The machine uses **cgroup version 1**, which changes a file name in the memory and CPU runs ([section 8](09%20pods%20and%20deployments_5.md#8-resource-requests-and-limits-and-oomkilled)). The stand-in base image `pybase:2` (a Python 3.13 root file system) was used where a small Python image was needed; `accounts-api:1.0` is the real Accounts API image of [doc 02](02%20dockerfiles%20and%20images_4.md#10-the-dockerfile-for-the-fastapi-app-line-by-line).
 
 **2. What ran for real.**
 
@@ -92,7 +92,7 @@ The simple version said four kinds of result exist: real runs, simulations, samp
 
 ---
 
-## 11. Interview questions and practice questions
+## 12. Interview questions and practice questions
 
 ### Simple version
 

@@ -128,7 +128,7 @@ A Deployment whose Pods all mounted the same `ReadWriteOnce` claim would fight f
 - Lines 51 to 53: mount the volume named `data` at `/var/lib/postgresql/data`, the data directory of the image.
 - Lines 54 to 61, `volumeClaimTemplates`: a **template for claims**, not a claim. For every Pod the controller creates a claim named `TEMPLATE-STATEFULSET-ORDINAL`, here `data-accounts-db-0`, from the template: 1Gi, `ReadWriteOnce`, no class named (so the cluster default applies, [section 5](11%20config%20secrets%20and%20storage_2.md#5-persistentvolumes-claims-and-storage-classes)). The volume name `data` (line 56) is the one the mount on line 52 refers to.
 
-The file passes `kubernetes-validate --strict` for Kubernetes 1.34 and 1.37 ([section 8](11%20config%20secrets%20and%20storage_5.md#8-how-the-output-in-this-doc-was-actually-captured)).
+The file passes `kubernetes-validate --strict` for Kubernetes 1.34 and 1.37 ([section 9](11%20config%20secrets%20and%20storage_5.md#9-how-the-output-in-this-doc-was-actually-captured)).
 
 **3. Do the files agree with each other? A real check.** This program reads the real files of this doc and of doc 10, and fills the **real settings class of the Accounts API** from the ConfigMap and the Secret placeholders, so a wrong key name would show up. It covers the ConfigMap and Secret of [part 1](11%20config%20secrets%20and%20storage_1.md) as well as the StatefulSet. It needs no cluster:
 

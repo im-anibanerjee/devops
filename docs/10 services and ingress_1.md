@@ -18,8 +18,8 @@ This is part 1 of 4. It covers what doc 10 adds ([section 1](#1-what-doc-10-adds
 - What is an Ingress, what does an ingress controller do, and how is it different from a LoadBalancer Service? → [section 7](10%20services%20and%20ingress_3.md#7-ingress-and-ingress-controllers-host-and-path-routing-tls)
 - Where does TLS end, and how do I put a certificate on an Ingress? → [section 8](10%20services%20and%20ingress_3.md#8-tls-at-the-ingress-a-real-certificate-and-where-encryption-ends)
 - How do I stop every Pod talking to every other Pod? → [section 9](10%20services%20and%20ingress_4.md#9-network-policies-which-pods-may-talk-to-which)
-- Which parts of this doc ran for real, and which are samples or simulations? → [section 10](10%20services%20and%20ingress_4.md#10-how-the-output-in-this-doc-was-actually-captured)
-- What are the interview questions and the practice questions? → [section 11](10%20services%20and%20ingress_4.md#11-interview-questions-and-practice-questions)
+- Which parts of this doc ran for real, and which are samples or simulations? → [section 11](10%20services%20and%20ingress_4.md#11-how-the-output-in-this-doc-was-actually-captured)
+- What are the interview questions and the practice questions? → [section 12](10%20services%20and%20ingress_4.md#12-interview-questions-and-practice-questions)
 
 ---
 
@@ -76,7 +76,7 @@ devops/
 
 **3. The names these files agree on** (shared with the other docs through the board): namespace `accounts-dev` (and `accounts-prod`), Service `accounts-api` in front of the Pods labelled `app.kubernetes.io/name: accounts-api` (the label of [doc 09](09%20pods%20and%20deployments_5.md#9-the-deployment-manifest-for-the-accounts-api)), headless Service `accounts-db` for the database StatefulSet of [doc 11](11%20config%20secrets%20and%20storage_3.md#6-statefulsets-why-a-database-is-not-a-deployment), and the host `accounts.example.test` (the `.test` ending is reserved for examples, so it can never be a real site).
 
-**4. What was checked.** All of the YAML files pass `kubernetes-validate --strict` for Kubernetes 1.34 and 1.37, except one case that is a real finding: the Gateway API `HTTPRoute` has no schema in the core Kubernetes set, because it is a custom resource that a cluster only knows after Gateway API is installed ([section 7](10%20services%20and%20ingress_3.md#7-ingress-and-ingress-controllers-host-and-path-routing-tls) explains). Every result is pasted in [section 10](10%20services%20and%20ingress_4.md#10-how-the-output-in-this-doc-was-actually-captured).
+**4. What was checked.** All of the YAML files pass `kubernetes-validate --strict` for Kubernetes 1.34 and 1.37, except one case that is a real finding: the Gateway API `HTTPRoute` has no schema in the core Kubernetes set, because it is a custom resource that a cluster only knows after Gateway API is installed ([section 7](10%20services%20and%20ingress_3.md#7-ingress-and-ingress-controllers-host-and-path-routing-tls) explains). Every result is pasted in [section 11](10%20services%20and%20ingress_4.md#11-how-the-output-in-this-doc-was-actually-captured).
 
 ### Connecting back
 
@@ -341,7 +341,7 @@ $ docker inspect -f "{{.Name}} {{(index .NetworkSettings.Networks \"d10-net\").I
 
 **What each part does:** `clusterIP: None` (line 11) is what makes the Service **headless**: no virtual address is allocated and nothing is forwarded. Instead the cluster DNS answers a lookup of `accounts-db` with the addresses of the ready Pods, and gives every Pod its own name (`accounts-db-0.accounts-db...`, [section 6](10%20services%20and%20ingress_2.md#6-cluster-dns-servicenamespacesvcclusterlocal)). That is what a database needs: a client must be able to say exactly which Pod it wants (the primary, not a random replica).
 
-**6. Do the files pass the real schema?** Every file in the folder was checked with `kubernetes-validate --strict` (offline; the tool is described in [doc 08 section 10](08%20kubernetes%20fundamentals_5.md#10-a-local-cluster-for-learning-kind-minikube-and-docker-desktop)). The run for the networking folder, for Kubernetes 1.34 and then 1.37, is pasted in [section 10](10%20services%20and%20ingress_4.md#10-how-the-output-in-this-doc-was-actually-captured). Strict mode matters: without it an unknown field passes silently. Here is what happens when the selector is misspelled (a real run on a deliberately broken copy):
+**6. Do the files pass the real schema?** Every file in the folder was checked with `kubernetes-validate --strict` (offline; the tool is described in [doc 08 section 10](08%20kubernetes%20fundamentals_5.md#10-a-local-cluster-for-learning-kind-minikube-and-docker-desktop)). The run for the networking folder, for Kubernetes 1.34 and then 1.37, is pasted in [section 11](10%20services%20and%20ingress_4.md#11-how-the-output-in-this-doc-was-actually-captured). Strict mode matters: without it an unknown field passes silently. Here is what happens when the selector is misspelled (a real run on a deliberately broken copy):
 
 ```
 $ sed s/selector:/selecter:/ accounts-api-service.yaml > svc-typo.yaml

@@ -12,6 +12,7 @@ Everything here was run for real on the engine of this workspace.
 - What do `up`, `down`, `ps`, `logs`, `exec`, `run`, `stop`, `start`, `restart`, `build` and `config` do? → [section 11](#11-the-compose-commands-one-at-a-time)
 - Does my data survive `down`? What does `down -v` delete? → [section 11](#11-the-compose-commands-one-at-a-time)
 - Why did `docker compose start api` run the init job again? → [section 11](#11-the-compose-commands-one-at-a-time)
+- Where is every helper file of this doc shown in full, line by line? → [section 12](#12-every-helper-file-of-this-doc-in-full)
 
 ---
 
@@ -476,3 +477,153 @@ $ curl -s http://127.0.0.1:20400/accounts
 ### Connecting back
 
 The simple version said each command does one thing and the thing to remember is what each removes. The runs show every command at work (including `start` and `up` re-running the init job, and `up -d` recreating only the container whose setting changed), and the persistence run shows the difference that matters: after `down` the two accounts were still there, after `down -v` the database was empty.
+
+---
+
+## 12. Every helper file of this doc, in full
+
+### Simple version
+
+Four small files sit beside `compose.yaml` and are easy to forget: `.env` (the notebook of settings), `.dockerignore` (what must not be sent to a build), `.gitignore` (what must not go into git) and `Dockerfile` (the recipe with the real `python:3.13-slim` base). This section shows each one complete, in the folder `docker/compose/accounts/` of [section 1](04%20docker%20compose_1.md#1-what-doc-04-adds-and-where-it-lives-the-folder-after-doc-04), and explains every line. The other files of that folder (the compose files, `.env.example`, `Dockerfile.offline`, `init_db.py`, `test-requirements.txt`) are shown in full in the sections that use them.
+
+### Real-life example
+
+A house has the main plan (`compose.yaml`) and four small notes on the fridge: the shopping list with the numbers to fill in (`.env`), "do not pack these boxes for the movers" (`.dockerignore`), "do not photograph these papers for the neighbours" (`.gitignore`), and the recipe card for the one dish the house cooks itself (`Dockerfile`). Nobody reads the notes until something goes wrong, which is why they are shown here.
+
+### Real-world use case
+
+On every real project the same four files exist. The `.env` holds the passwords and ports of one machine and is never committed; the `.dockerignore` keeps secrets and test folders out of the build context (the folder sent to the builder, [doc 02 section 7](02%20dockerfiles%20and%20images_3.md#7-the-dockerignore-file-what-stays-out-of-the-build)); the `.gitignore` keeps `.env` and the secret files out of the repository; the `Dockerfile` builds the test image of [section 9](04%20docker%20compose_4.md#9-running-the-test-suite-inside-a-container) in the pipeline ([doc 16 section 5](16%20jenkins%20pipeline%20for%20the%20fastapi%20app_2.md#5-lint-and-the-tests-against-a-postgresql-service-container)).
+
+### Technical deep dive
+
+All four files are in `docker/compose/accounts/`. Lines are counted from 1 at the top of each file.
+
+**1. `docker/compose/accounts/.env` is the settings file that was used for the runs of this doc.** Compose reads it by itself and fills in the `${...}` names of `compose.yaml`; it is not copied into the containers ([section 6](04%20docker%20compose_3.md#6-environment-variables-env-files-and-which-value-wins)). The file the reader copies on their own machine is `.env.example` (shown in [section 6](04%20docker%20compose_3.md#6-environment-variables-env-files-and-which-value-wins)); this one is the file of the runs here, so it contains the workspace's own folder paths and port numbers. Every value is a made-up test value, never a real credential.
+
+```
+# made-up test values, not real credentials
+DB_PASSWORD=testpw-not-real
+SECRET_KEY=another-test-value-not-real
+VALID_API_KEY=made-up-api-key
+API_PORT=20400
+# here there is no internet, so the offline Dockerfile and the pre-downloaded wheels are used
+DOCKERFILE=Dockerfile.offline
+APP_CTX=../../../../../shared/accounts-ctx
+TESTS_CTX=../../../../../shared/accounts-tests
+TESTWHEELS_CTX=../../../../../shared/accounts-tests-wheels
+TEST_IMAGE=d04-accounts-api-test:1
+DB_PORT=20401
+API_PORT_SECRETS=20402
+```
+
+**What each line does:**
+
+- Line 1 is a comment saying that every value is a made-up test value.
+- Line 2 sets `DB_PASSWORD`, the database password the compose file takes with `${DB_PASSWORD:?...}`.
+- Line 3 sets `SECRET_KEY`, the key the app uses to sign tokens.
+- Line 4 sets `VALID_API_KEY`, the key for the app's API-key routes.
+- Line 5 sets `API_PORT=20400`, the host port the API is published on (the port range of doc 04 in the shared workspace; on your own machine the example uses 8000).
+- Line 6 is a comment: there is no internet here, so the offline Dockerfile with pre-downloaded wheels is used.
+- Line 7 sets `DOCKERFILE=Dockerfile.offline`, which the `test` service reads to choose the file to build. On a machine with internet, write `DOCKERFILE=Dockerfile`.
+- Lines 8 to 10 set the three named build contexts of the `test` profile: the folder with the app, the folder with the tests, and the folder with the test wheels. The long `../../../../../` paths are the position of those folders relative to this one in the workspace; on your machine they are the folders where you keep the app and its tests.
+- Line 11 sets the name of the test image, `d04-accounts-api-test:1` (the `d04-` prefix is the workspace's rule for the shared engine; choose any name).
+- Line 12 sets `DB_PORT=20401`, the host port for the database in the development override ([section 10](#10-development-against-production-override-files)).
+- Line 13 sets `API_PORT_SECRETS=20402`, the host port of the API in `compose.secrets.yaml` ([section 7](04%20docker%20compose_4.md#7-secrets-what-docker-inspect-leaks-and-compose-secrets)).
+
+**2. `docker/compose/accounts/.dockerignore` keeps these files out of the build context.** It is read by `docker build` and by Compose's `build:`, and only when the context is this folder ([doc 02 section 7](02%20dockerfiles%20and%20images_3.md#7-the-dockerignore-file-what-stays-out-of-the-build) explains the file and what happens without it).
+
+```
+# the build context is this folder: keep secrets and demos out of it
+.env
+.env.*
+secrets/
+examples/
+compose*.yaml
+*.md
+```
+
+**What each line does:**
+
+- Line 1 is a comment: the build context is this folder, and secrets and demos must stay out of it.
+- Line 2 excludes `.env`, so the settings never travel into an image layer.
+- Line 3 excludes `.env.*` (`.env.example` and any other `.env` variant).
+- Line 4 excludes the whole `secrets/` folder.
+- Line 5 excludes the `examples/` folder (the small demo stacks).
+- Line 6 excludes every `compose*.yaml` file.
+- Line 7 excludes every markdown file.
+
+**3. `docker/compose/accounts/.gitignore` keeps real values out of the repository.** Git reads it from the folder it sits in ([section 7](04%20docker%20compose_4.md#7-secrets-what-docker-inspect-leaks-and-compose-secrets) states the rule).
+
+```
+# real values never go into git
+.env
+secrets/*.txt
+```
+
+**What each line does:**
+
+- Line 1 is a comment: real values never go into git.
+- Line 2 ignores `.env`; only `.env.example` (made-up values) is committed.
+- Line 3 ignores every `.txt` file inside `secrets/`; only the `.example` file with made-up content is committed.
+
+**4. `docker/compose/accounts/Dockerfile` is the real recipe, with `python:3.13-slim`, for a machine with internet.** It was not run in this workspace, which has no access to Docker Hub; [section 9](04%20docker%20compose_4.md#9-running-the-test-suite-inside-a-container) shows `Dockerfile.offline`, the file with the same shape and a stand-in base that was built for real. It has three stages: `builder`, `runtime` and `test`. The multi-stage idea is [doc 02 section 9](02%20dockerfiles%20and%20images_4.md#9-multi-stage-builds-keeping-the-build-tools-out-of-the-final-image).
+
+```
+# the real Dockerfile for a machine with internet (NOT run in the session that wrote doc 04: see Dockerfile.offline)
+# build context = this folder. the app and the tests come in as named contexts from compose.yaml:
+#   app   = the folder with app/ and requirements.txt (shared/accounts-ctx here)
+#   tests = the folder with the pytest files (shared/accounts-tests here)
+
+FROM python:3.13-slim AS builder
+WORKDIR /build
+COPY --from=app requirements.txt .
+RUN pip install --no-cache-dir --prefix=/install -r requirements.txt
+
+# runtime: what production runs. no pytest in here
+FROM python:3.13-slim AS runtime
+ENV PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1
+WORKDIR /code
+COPY --from=builder /install /usr/local
+COPY --from=app app ./app
+EXPOSE 8000
+HEALTHCHECK --interval=10s --timeout=3s --start-period=5s --retries=3 \
+  CMD ["python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/docs', timeout=2)"]
+CMD ["python3", "-m", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+
+# test: runtime plus pytest plus the tests. built only when asked: --target test
+FROM runtime AS test
+COPY test-requirements.txt .
+RUN pip install --no-cache-dir -r test-requirements.txt
+COPY --from=tests . ./tests
+CMD ["python3", "-m", "pytest", "tests", "-v", "-p", "no:cacheprovider"]
+```
+
+**What each line does:**
+
+- Lines 1 to 4 are comments: this is the real file; the build context is this folder; the app and the tests arrive as **named contexts** (`app`, `tests`) from `compose.yaml`.
+- Line 6 starts the stage `builder` from `python:3.13-slim`.
+- Line 7 sets the working folder `/build`.
+- Line 8 copies `requirements.txt` from the named context `app` (the pinned package list of the app).
+- Line 9 installs the packages into `/install` (`--prefix`) without keeping pip's download cache (`--no-cache-dir`), so the next stage can copy just that folder.
+- Line 11 is a comment: the next stage is what production runs, with no pytest.
+- Line 12 starts the stage `runtime`, again from `python:3.13-slim`.
+- Lines 13 and 14 set two environment variables: Python's output is not held back in a buffer (so log lines appear at once), and it does not write `.pyc` cache files.
+- Line 15 sets the working folder `/code`.
+- Line 16 copies the installed packages from the `builder` stage into `/usr/local`, where Python finds them.
+- Line 17 copies the `app` folder from the named context `app` into `/code/app`.
+- Line 18 documents that the app listens on 8000; it publishes nothing ([doc 03 section 3](03%20docker%20networking%20and%20volumes_1.md#3-publishing-ports-what--p-really-does)).
+- Lines 19 and 20 are the health check: every 10 seconds, Python opens `http://127.0.0.1:8000/docs`; a failure in 3 seconds or less counts, 5 seconds at the start are not counted, and 3 failures in a row mark the container unhealthy ([section 5](04%20docker%20compose_3.md#5-depends_on-health-checks-and-the-first-start-problem) shows how Compose uses it).
+- Line 21 is the default program: uvicorn serving `app.main:app` on every interface, port 8000.
+- Line 23 is a comment: the `test` stage is built only when asked (`--target test`).
+- Line 24 starts the stage `test` from `runtime`, so it has the app and the packages.
+- Line 25 copies the pytest requirement file.
+- Line 26 installs pytest.
+- Line 27 copies the test files from the named context `tests`.
+- Line 28 sets the default program of this stage: run pytest on the `tests` folder, with its cache folder switched off.
+
+Where it runs: the `test` service of the `test` profile builds the `test` target ([section 8](04%20docker%20compose_4.md#8-profiles-services-that-only-start-when-asked), [section 9](04%20docker%20compose_4.md#9-running-the-test-suite-inside-a-container)); the services `db`, `init` and `api` use ready images and do not build.
+
+### Connecting back
+
+The simple version called these four files the notes on the fridge. `.env` is the shopping list of numbers, `.dockerignore` the "do not pack" note, `.gitignore` the "do not photograph" note, and `Dockerfile` the recipe card. All four are now complete on the page, so the folder of [section 1](04%20docker%20compose_1.md#1-what-doc-04-adds-and-where-it-lives-the-folder-after-doc-04) can be rebuilt from this doc and from the sections named under each file.

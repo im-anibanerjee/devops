@@ -74,7 +74,7 @@ The Accounts API image is built to run with a **read-only root file system** ([d
 - Lines 21 to 24, `volumes`: one volume called `scratch` (line 22, the name the mounts refer to). Line 23, `emptyDir:`, is the kind: an empty folder made when the Pod is scheduled onto a node, shared by both containers. Line 24, `sizeLimit: 64Mi`, caps its size; the documentation says a Pod that writes more than the limit is evicted.
 - Not shown, but available: `medium: Memory` makes the folder a RAM-backed `tmpfs` (fast, counted against the container's memory limit, gone on reboot).
 
-The file passes `kubernetes-validate --strict` for 1.34 and 1.37 (the full list is in [section 8](11%20config%20secrets%20and%20storage_5.md#8-how-the-output-in-this-doc-was-actually-captured)). Whether the reader really sees the writer's file needs a running Pod, so it was **not run as a Pod**; the same behaviour was run with Docker.
+The file passes `kubernetes-validate --strict` for 1.34 and 1.37 (the full list is in [section 9](11%20config%20secrets%20and%20storage_5.md#9-how-the-output-in-this-doc-was-actually-captured)). Whether the reader really sees the writer's file needs a running Pod, so it was **not run as a Pod**; the same behaviour was run with Docker.
 
 **3. The same ideas with Docker, run for real.** Four small runs on the shared engine (the volume names start with `d11-`):
 
@@ -214,7 +214,7 @@ The database of the Accounts API stores its data in `/var/lib/postgresql/data`. 
 - Lines 17 to 28, the **PersistentVolumeClaim** `pvc-demo`. It lives **in a namespace** (line 21), because it is the application's object. It asks for `500Mi` (lines 26 to 28), one access mode, and the class `manual`.
 - Lines 30 to 46, the **Pod** `pvc-user`. Lines 43 to 46 declare the volume as `persistentVolumeClaim` with `claimName: pvc-demo` (the Pod names the **claim**), and lines 40 to 42 mount it at `/data`. The container appends a line to `/data/note.txt`.
 
-Every document passes `kubernetes-validate --strict` for Kubernetes 1.34 and 1.37 ([section 8](11%20config%20secrets%20and%20storage_5.md#8-how-the-output-in-this-doc-was-actually-captured)).
+Every document passes `kubernetes-validate --strict` for Kubernetes 1.34 and 1.37 ([section 9](11%20config%20secrets%20and%20storage_5.md#9-how-the-output-in-this-doc-was-actually-captured)).
 
 **2. How a claim finds a volume.** The documented rules are short: the volume's class must equal the claim's class, the volume must be **at least as big**, it must offer **every access mode** the claim asks for, and when several volumes qualify the **smallest fit** is chosen. A volume can serve only **one claim** at a time. A small program applies these rules to the **real** PV and PVC of the file above plus three made-up extra volumes. It is a **TEACHING SIMULATION, not a cluster, not Kubernetes output** (its first line says so):
 

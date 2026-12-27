@@ -20,7 +20,7 @@ This is part 1 of 4. It covers the folder after doc 05 ([section 1](#1-what-doc-
 - Tag or digest: which one do I pin, and why is `latest` a risk? → [section 7](05%20docker%20security%20and%20production_3.md#7-pinning-base-image-versions-and-digests)
 - What does production expect: logs, health checks, restart policies, one process, `--init`? → [section 8](05%20docker%20security%20and%20production_3.md#8-what-production-expects-logs-to-stdout-health-checks-restart-policies)
 - What does the finished hardened Accounts API look like, and does it still work? → [section 9](05%20docker%20security%20and%20production_4.md#9-the-hardened-accounts-api-image-and-compose-file)
-- Which parts were run for real, and what are the interview questions? → [section 10](05%20docker%20security%20and%20production_4.md#10-how-the-output-in-this-doc-was-actually-captured) and [section 11](05%20docker%20security%20and%20production_4.md#11-interview-questions-and-practice-questions)
+- Which parts were run for real, and what are the interview questions? → [section 11](05%20docker%20security%20and%20production_4.md#11-how-the-output-in-this-doc-was-actually-captured) and [section 12](05%20docker%20security%20and%20production_4.md#12-interview-questions-and-practice-questions)
 
 ---
 

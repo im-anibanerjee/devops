@@ -1,18 +1,18 @@
 # 11 — ConfigMaps, Secrets, volumes and StatefulSets, part 5 of 5: how it was captured, and the questions
 
-Parts 1 to 4 ([part 1](11%20config%20secrets%20and%20storage_1.md), [part 2](11%20config%20secrets%20and%20storage_2.md), [part 3](11%20config%20secrets%20and%20storage_3.md), [part 4](11%20config%20secrets%20and%20storage_4.md)) gave the Accounts API its settings, its secrets, its storage, its database identity and its one-shot tasks. Nothing in them was applied to a cluster, because none exists on the machine used to write this doc. This last part does two jobs. [section 8](#8-how-the-output-in-this-doc-was-actually-captured) lists, one by one, what was **run for real**, what was a **teaching simulation**, what was a **labelled documentation sample** and what was **not run at all**, so that you know how far each statement can be trusted. [section 9](#9-interview-questions-and-practice-questions) turns the doc into **interview questions** with short answers that each point to the section that proves them, and lists the **eight practice questions** of the practice file.
+Parts 1 to 4 ([part 1](11%20config%20secrets%20and%20storage_1.md), [part 2](11%20config%20secrets%20and%20storage_2.md), [part 3](11%20config%20secrets%20and%20storage_3.md), [part 4](11%20config%20secrets%20and%20storage_4.md)) gave the Accounts API its settings, its secrets, its storage, its database identity and its one-shot tasks. Nothing in them was applied to a cluster, because none exists on the machine used to write this doc. This last part does two jobs. [section 9](#9-how-the-output-in-this-doc-was-actually-captured) lists, one by one, what was **run for real**, what was a **teaching simulation**, what was a **labelled documentation sample** and what was **not run at all**, so that you know how far each statement can be trusted. [section 10](#10-interview-questions-and-practice-questions) turns the doc into **interview questions** with short answers that each point to the section that proves them, and lists the **eight practice questions** of the practice file.
 
 **Common questions about this part, and where each one is answered:**
 
-- Which parts of this doc ran for real, and which are samples or simulations? → [section 8](#8-how-the-output-in-this-doc-was-actually-captured)
-- Which Kubernetes version were the manifests validated against? → [section 8](#8-how-the-output-in-this-doc-was-actually-captured)
-- What surprised me while building this doc? → [section 8](#8-how-the-output-in-this-doc-was-actually-captured)
-- What are the interview questions on ConfigMaps, Secrets, volumes, StatefulSets and Jobs? → [section 9](#9-interview-questions-and-practice-questions)
-- Where are the practice questions, and what do they cover? → [section 9](#9-interview-questions-and-practice-questions)
+- Which parts of this doc ran for real, and which are samples or simulations? → [section 9](#9-how-the-output-in-this-doc-was-actually-captured)
+- Which Kubernetes version were the manifests validated against? → [section 9](#9-how-the-output-in-this-doc-was-actually-captured)
+- What surprised me while building this doc? → [section 9](#9-how-the-output-in-this-doc-was-actually-captured)
+- What are the interview questions on ConfigMaps, Secrets, volumes, StatefulSets and Jobs? → [section 10](#10-interview-questions-and-practice-questions)
+- Where are the practice questions, and what do they cover? → [section 10](#10-interview-questions-and-practice-questions)
 
 ---
 
-## 8. How the output in this doc was actually captured
+## 9. How the output in this doc was actually captured
 
 ### Simple version
 
@@ -129,7 +129,7 @@ The simple version said the doc has four kinds of evidence. The lists above give
 
 ---
 
-## 9. Interview questions and practice questions
+## 10. Interview questions and practice questions
 
 ### Simple version
 

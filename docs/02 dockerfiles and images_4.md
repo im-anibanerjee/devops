@@ -284,6 +284,36 @@ ImportError: The SQLAlchemy asyncio module requires that the Python 'greenlet' l
 
 **5. What this Dockerfile does not do yet.** It runs as root (there is no `USER` line, so the `USER` of [section 4](02%20dockerfiles%20and%20images_2.md#4-settings-and-checks-env-arg-label-expose-user-and-healthcheck) is not applied), it has no secrets handling beyond passing `-e`, and it does not talk to a database: the Accounts app of the main series uses PostgreSQL. Doc 03 adds networks and volumes, doc 04 adds the database with Docker Compose, and doc 05 hardens the image (non-root user, secrets, scanning).
 
+**The `requirements.txt` file in full.** The Dockerfile above copies this file and installs it. It is `docker/accounts-api/requirements.txt` in the build folder of the app, and it is shown here in full so that the doc can be followed without any other file:
+
+```
+1   fastapi==0.168.5
+2   uvicorn==0.55.0
+3   sqlalchemy==2.1.10
+4   asyncpg==0.32.0
+5   pydantic==2.13.5
+6   pydantic-settings==2.16.4
+7   PyJWT==2.15.0
+8   bcrypt==5.1.0
+9   httpx==0.29.0
+10  websockets==17.4
+11  python-multipart==0.0.36
+12  greenlet==3.5.6
+```
+
+What each line does (every line is `package==exact version`, which is called **pinning**: the same versions are installed on every build, so a rebuild next month does not silently pull newer, possibly broken versions):
+
+- Line 1, `fastapi`: the web framework that turns Python functions into HTTP endpoints.
+- Line 2, `uvicorn`: the server program that listens on the port and hands requests to FastAPI.
+- Line 3, `sqlalchemy`: the toolkit that talks to the database with Python objects instead of hand-written SQL.
+- Line 4, `asyncpg`: the PostgreSQL driver used by SQLAlchemy in its asynchronous mode.
+- Lines 5 and 6, `pydantic` and `pydantic-settings`: checking of incoming data, and reading settings from environment variables.
+- Lines 7 and 8, `PyJWT` and `bcrypt`: login tokens, and password hashing.
+- Line 9, `httpx`: a client for calling other web services, used by the tests.
+- Line 10, `websockets`: support for WebSocket connections.
+- Line 11, `python-multipart`: reading form uploads.
+- Line 12, `greenlet`: a helper that SQLAlchemy's asynchronous mode needs.
+
 ### Connecting back
 
 The simple version said this Dockerfile packages the Accounts API so one command starts it. The line-by-line read shows the pieces (stage 1 installs, stage 2 runs, code last, exec-form start); the run shows it working (healthy, 200, eleven routes, settings read from `-e`, uvicorn as process 1); and the first build shows the one lesson a green build cannot teach: the container still has to be run.
