@@ -1,0 +1,18 @@
+# DEVELOPMENT settings. docker compose reads this file by itself, on top of compose.yaml,
+# so a plain "docker compose up" is a development start.
+# production uses:  docker compose -f compose.yaml -f compose.prod.yaml up -d --wait
+services:
+  db:
+    ports:
+      # reachable from the host for psql and database tools (127.0.0.1 only)
+      - "127.0.0.1:${DB_PORT:-5432}:5432"
+
+  api:
+    # the app code on the host is mounted over the code in the image, uvicorn --reload restarts on every save
+    volumes:
+      - ${APP_SRC:-./app-src}:/code/app
+    command: ["python3", "-m", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
+    environment:
+      ACCESS_TOKEN_EXPIRE_MINUTES: "600"
+    # a crash should be seen, not hidden by restarts
+    restart: "no"

@@ -1,0 +1,14 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: accounts-api-config
+  namespace: accounts-dev
+  labels:
+    app.kubernetes.io/name: accounts-api
+    app.kubernetes.io/part-of: accounts
+data:
+  ALGORITHM: "HS256"
+  ACCESS_TOKEN_EXPIRE_MINUTES: "30"
+  WEBHOOK_TOLERANCE_SECONDS: "300"
+  WEBHOOK_MAX_ATTEMPTS: "5"
+  WEBHOOK_RETRY_BASE_SECONDS: "2"

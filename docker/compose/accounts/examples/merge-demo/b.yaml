@@ -1,0 +1,10 @@
+services:
+  web:
+    ports:
+      - "127.0.0.1:20411:8000"
+    environment:
+      B: from-b
+      C: from-b
+    command: ["echo", "from b"]
+    volumes:
+      - /var:/two

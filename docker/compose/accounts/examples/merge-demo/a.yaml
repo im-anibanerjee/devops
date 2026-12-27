@@ -1,0 +1,12 @@
+name: mergedemo
+services:
+  web:
+    image: pybase:2
+    ports:
+      - "127.0.0.1:20410:8000"
+    environment:
+      A: from-a
+      B: from-a
+    command: ["echo", "from a"]
+    volumes:
+      - /tmp:/one

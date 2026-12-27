@@ -1,0 +1,14 @@
+# a tiny stack that only prints its environment: it shows which setting wins
+name: envdemo
+services:
+  show:
+    image: pybase:2
+    pull_policy: never
+    command: ["sh", "-c", "env | grep -E '^(COLOR|SIZE|ONLY_|MODE|GREETING|DOTENV)'"]
+    env_file:
+      - app.env
+      - extra.env
+    environment:
+      COLOR: red-from-environment
+      MODE: ${MODE:-dev-default}
+      GREETING:

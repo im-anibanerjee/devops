@@ -1,0 +1,7 @@
+# the build context is this folder: keep secrets and demos out of it
+.env
+.env.*
+secrets/
+examples/
+compose*.yaml
+*.md

@@ -1,0 +1,62 @@
+# four services, one network, one database file per service on its own named volume
+# run: docker compose -p d07-accounts up -d --build   (the project name decides the container and volume names)
+name: accounts
+
+x-service: &service
+  restart: unless-stopped
+  networks: [backend]
+  environment: &common-env
+    CALL_TIMEOUT: "2"
+    CALL_RETRIES: "2"
+    BREAKER_FAILURES: "5"
+    BREAKER_OPEN_SECONDS: "5"
+    WEBHOOK_SECRET: whsec-made-up-test-value
+
+services:
+  accounts:
+    <<: *service
+    image: d07-accounts:1
+    build: {context: ., args: {SERVICE: accounts}}
+    volumes: [accounts-data:/data]
+
+  notifications:
+    <<: *service
+    image: d07-notifications:1
+    build: {context: ., args: {SERVICE: notifications}}
+    volumes: [notifications-data:/data]
+
+  transfers:
+    <<: *service
+    image: d07-transfers:1
+    build: {context: ., args: {SERVICE: transfers}}
+    volumes: [transfers-data:/data]
+    environment:
+      <<: *common-env
+      ACCOUNTS_URL: http://accounts:8000
+      NOTIFICATIONS_URL: http://notifications:8000
+    depends_on:
+      accounts: {condition: service_healthy}
+      notifications: {condition: service_healthy}
+
+  gateway:
+    <<: *service
+    image: d07-gateway:1
+    build: {context: ., args: {SERVICE: gateway}}
+    # the only published port: the services have no way in from outside the network
+    ports: ["127.0.0.1:20700:8000"]
+    environment:
+      <<: *common-env
+      API_KEY: key-made-up-test-value
+      ACCOUNTS_URL: http://accounts:8000
+      TRANSFERS_URL: http://transfers:8000
+      NOTIFICATIONS_URL: http://notifications:8000
+    depends_on:
+      transfers: {condition: service_healthy}
+
+networks:
+  backend:
+
+volumes:
+  accounts-data:
+  transfers-data:
+  notifications-data:

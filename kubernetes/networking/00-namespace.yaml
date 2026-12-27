@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: accounts-dev
+  labels:
+    kubernetes.io/metadata.name: accounts-dev
+    app.kubernetes.io/part-of: accounts
