@@ -118,14 +118,28 @@ $ docker logs --tail 2 web
 
 **4. Stop, start, remove: the container's life.** These three have their own section, because the order matters and each one has a gotcha: [section 9](#9-the-life-of-a-container-states-exit-codes-and-what-stop-really-does) runs them all.
 
-**5. Commands for you to run: an interactive shell.** `docker run -it IMAGE sh` starts a container with a shell you can type into (`-i` keeps the input open and `-t` gives it a terminal). This needs a real terminal, which the environment used here did not have, so it was **not run and no output is shown**:
+**5. An interactive shell: `-it`, for real.** `docker run -it IMAGE sh` starts a container with a shell you can type into (`-i` keeps the input open and `-t` gives it a terminal, so the shell behaves as it does in a normal window). The session used here has no keyboard, so a terminal was **simulated** with the `script` program, which gives a command a real terminal and lets lines be typed into it. What is shown is what appeared:
 
 ```
-docker run -it --rm pybase:1 sh          # on your machine: docker run -it --rm python:3.13-slim bash
-docker exec -it web sh                   # a shell inside a container that is already running
+$ docker run -it --rm pybase:1 sh   (a terminal was simulated with the script program; hostname, id and exit were typed in at the prompt)
+# hostname
+ecc486b84855
+# id
+uid=0(root) gid=0(root) groups=0(root)
+# exit
 ```
 
-**What it does:** the first starts a new container and gives you its shell; typing `exit` leaves it, and `--rm` removes the container afterwards. The second opens a shell in the running `web` container, which is the usual way to investigate a live container.
+```
+$ docker exec -it web2 sh   (a shell inside the already running container; ps and exit typed in)
+# ps -ef
+UID          PID    PPID  C STIME TTY          TIME CMD
+root           1       0  1 11:24 ?        00:00:00 python3 -m http.server 8000
+root          11       0  3 11:24 pts/0    00:00:00 sh
+root          17      11  0 11:24 pts/0    00:00:00 ps -ef
+# exit
+```
+
+**How to read this output:** in the first block, the `#` is the shell's prompt, waiting for a command. `hostname` was typed and printed `ecc486b84855`, which is the container's own id (the first 12 characters: the container's name for itself, from [part 1, section 4](01%20docker%20fundamentals_1.md#4-what-a-container-really-is-a-process-with-a-limited-view-and-a-limited-budget)). `id` was typed and printed that you are `root` inside (user 0): by default the process in a container runs as root unless the image says otherwise (doc 05 returns to why that matters). `exit` leaves the shell, which was the container's only program, so the container stops, and `--rm` then removes it. In the second block, `docker exec -it web2 sh` opens a shell **inside a container that is already running** (the web server container of this run). `ps -ef` inside it lists three things: the web server as process **1**, the new shell as process 11, and the `ps` command itself as process 17, whose parent is the shell. Typing `exit` closes only the shell: the web server keeps running, which is the difference between `run` (a new container) and `exec` (one more program in an existing container). On your machine the prompt will look like `root@3f2a9c1b7d4e:/#` if you use `bash` in the `python:3.13-slim` image, because that image has `bash`; the stand-in image has only `sh`.
 
 **6. Images: list, add a name, remove.** `docker images` lists images, `docker tag` adds a name, `docker rmi` removes a name (and the image, when its last name goes). These were run in [section 7](01%20docker%20fundamentals_2.md#7-registries-tags-and-digests-how-images-are-named-and-shared) (item 2), where the output is shown.
 
@@ -144,7 +158,18 @@ docker exec -it web sh                   # a shell inside a container that is al
 | stop / start / remove | `docker stop NAME` / `docker start NAME` / `docker rm NAME` |
 | list / remove images | `docker images` / `docker rmi IMAGE` |
 
-`docker logs -f` (follow) was not run here, since it keeps running until interrupted. It is the same as `docker logs` and then keeps printing new lines.
+**8. `docker logs -f`: following a log live, for real.** `docker logs` prints what is there and returns. `docker logs -f` (follow) prints what is there and then **stays open**, printing each new line as it appears, until you press Ctrl+C. It was run with a six-second time limit standing in for Ctrl+C, while a second terminal sent three requests one second apart:
+
+```
+$ docker logs -f web2   (in one terminal; it stays open and waits)
+$ curl http://127.0.0.1:8001/   (in a second terminal, three times, one second apart)
+172.17.0.1 - - [27/Dec/2026 11:24:30] "GET / HTTP/1.1" 200 -
+172.17.0.1 - - [27/Dec/2026 11:24:31] "GET / HTTP/1.1" 200 -
+172.17.0.1 - - [27/Dec/2026 11:24:32] "GET / HTTP/1.1" 200 -
+(the command was still running when it was stopped after 6 seconds, as pressing Ctrl+C would stop it)
+```
+
+**How to read this output:** the first two lines are the two commands, each in its own terminal in real use. The three log lines appeared **one per second, as the requests arrived**, while the `logs -f` command waited in between: that waiting is the difference from plain `docker logs`. The last line says the command had not finished by itself and was stopped: it never would have, until interrupted. This is the command to leave running in a spare terminal while you test an app.
 
 ### Connecting back
 
@@ -273,7 +298,7 @@ The simple version said a container goes through created, running, paused, exite
 
 ### Simple version
 
-Everything in this doc that shows a command and its output was actually typed and run, and the output pasted exactly as printed. The one difference from your laptop is the base image: the machine used here could not download images from Docker Hub, so a stand-in image was built locally. Commands that need the internet, or a keyboard, are shown with no output, and each is marked.
+Everything in this doc that shows a command and its output was actually typed and run, and the output pasted exactly as printed. The one difference from your laptop is the base image: the machine used here could not download images from Docker Hub, so a stand-in image was built locally. The three commands that need Docker Hub and an account (`pull`, `login`, `push`) could not be run here, so the doc shows a sample output from Docker's own documentation for each, labelled as a sample. Everything else that looked impossible at first (a keyboard session, a command that never ends) was run for real with a simulated terminal and a time limit.
 
 ### Real-life example
 
@@ -307,14 +332,14 @@ $ docker run --rm pybase:1 ls /bin /usr/bin | tr "\n" " "   (what programs the s
 
 **3. What this stand-in changes, and what it does not.** What a real `python:3.13-slim` adds is a full (slim) Debian system, `pip` and a larger set of tools. For every concept in doc 01, namespaces, cgroups, layers, tags, the lifecycle, the stand-in behaves identically, because those are features of the engine and the kernel, not of the Python image. Doc 02 (Dockerfiles) will need a real `pip install`, and its plan for that is in [the devops roadmap](devops%20roadmap.md).
 
-**4. Commands that were not run, and why.**
+**4. What was not run for real, and what was run in a special way.**
 
 | Command or topic | Why not run | Where it appears |
 |---|---|---|
-| `docker pull`, `docker login`, `docker push` | need Docker Hub and an account | [section 7](01%20docker%20fundamentals_2.md#7-registries-tags-and-digests-how-images-are-named-and-shared), item 5 |
-| `docker run -it` and `docker exec -it` | need an interactive terminal | [section 8](#8-the-everyday-commands-one-at-a-time), item 5 |
-| `docker logs -f` | runs until interrupted | [section 8](#8-the-everyday-commands-one-at-a-time), item 7 |
-| `--cpus` and `--pids-limit` | only `--memory` was captured | [part 1, section 4](01%20docker%20fundamentals_1.md#4-what-a-container-really-is-a-process-with-a-limited-view-and-a-limited-budget), item 5 |
+| `docker pull`, `docker login`, `docker push` | need Docker Hub and an account: **sample outputs from Docker's documentation are shown instead, labelled as samples** | [section 7](01%20docker%20fundamentals_2.md#7-registries-tags-and-digests-how-images-are-named-and-shared), items 5a, 5b and 5c |
+| `docker run -it` and `docker exec -it` | no keyboard here: run for real inside a **simulated terminal** (the `script` program), with the typed lines listed | [section 8](#8-the-everyday-commands-one-at-a-time), item 5 |
+| `docker logs -f` | never ends by itself: run for real with a **six-second time limit** in place of Ctrl+C | [section 8](#8-the-everyday-commands-one-at-a-time), item 8 |
+| `--cpus` and `--pids-limit` | run for real | [part 1, section 4](01%20docker%20fundamentals_1.md#4-what-a-container-really-is-a-process-with-a-limited-view-and-a-limited-budget), item 5 |
 | Docker Desktop on Windows | not the machine used here | [section 2](01%20docker%20fundamentals_1.md#2-the-problem-containers-solve-it-works-on-my-machine), item 4; [section 5](01%20docker%20fundamentals_2.md#5-the-parts-the-docker-command-the-daemon-containerd-and-runc), item 5 |
 | exit code 143 | not captured | [section 9](#9-the-life-of-a-container-states-exit-codes-and-what-stop-really-does), item 4 |
 
@@ -322,7 +347,7 @@ $ docker run --rm pybase:1 ls /bin /usr/bin | tr "\n" " "   (what programs the s
 
 ### Connecting back
 
-The simple version said everything shown was really run, apart from a stand-in base image and a few marked commands. This section lists the stand-in's makeup and every command that was left for you to run, so no output in the doc is guessed.
+The simple version said everything shown was really run, apart from a stand-in base image and three commands that show documentation samples. This section lists the stand-in's makeup and each thing that was not run for real, so no output in the doc is guessed: a sample is always labelled as one and linked to its source.
 
 ---
 

@@ -2,7 +2,7 @@
 
 This is doc 01 of the devops series, and the first of the five Docker docs. It starts from zero: no earlier Docker knowledge is assumed. The aim is that after these three parts, the sentence "a container is just a process with a limited view and a limited budget" is something you can prove with commands, and not only something you have heard.
 
-Every output in this doc comes from a real run of the Docker engine (version 29.10.2) on a Linux machine, and each one is pasted exactly as it was printed. One thing is different from your laptop and is said here once, so it is never hidden: the usual first step of any Docker tutorial is `docker pull python:3.13-slim`, which downloads a ready-made Python image from Docker Hub. The machine these runs were made on cannot reach Docker Hub, so a **stand-in image called `pybase:1`** was built from the same Python 3.13 that is installed on that machine. Everywhere a real project would write `FROM python:3.13-slim`, this doc says so, and the runs use `pybase:1` in its place ([section 10](01%20docker%20fundamentals_3.md#10-how-the-output-in-this-doc-was-actually-captured) has the full account). Anything that needs the internet is marked as a command for you to run, with no invented output.
+Every output in this doc comes from a real run of the Docker engine (version 29.10.2) on a Linux machine, and each one is pasted exactly as it was printed. One thing is different from your laptop and is said here once, so it is never hidden: the usual first step of any Docker tutorial is `docker pull python:3.13-slim`, which downloads a ready-made Python image from Docker Hub. The machine these runs were made on cannot reach Docker Hub, so a **stand-in image called `pybase:1`** was built from the same Python 3.13 that is installed on that machine. Everywhere a real project would write `FROM python:3.13-slim`, this doc says so, and the runs use `pybase:1` in its place ([section 10](01%20docker%20fundamentals_3.md#10-how-the-output-in-this-doc-was-actually-captured) has the full account). Three commands need Docker Hub and an account (`pull`, `login`, `push`): for those, the doc shows a **sample output taken from Docker's own documentation**, labelled each time as a sample that was not run here, with a link to where it comes from.
 
 This is part 1 of 3. It covers what doc 01 adds and the folder after it ([section 1](#1-what-doc-01-adds-and-where-it-lives-the-folder-after-doc-01)), the problem containers solve ([section 2](#2-the-problem-containers-solve-it-works-on-my-machine)), how a container differs from a virtual machine ([section 3](#3-a-container-is-not-a-small-virtual-machine)), and what a container really is underneath: a process, kept apart by kernel features ([section 4](#4-what-a-container-really-is-a-process-with-a-limited-view-and-a-limited-budget)). Part 2 covers the parts of Docker, images and layers, and registries. Part 3 covers the everyday commands, the container lifecycle, how the output was captured, and the interview and practice questions.
 
@@ -303,7 +303,23 @@ exit code: 0
 
 **How to read this output:** inside the container, the file `memory.limit_in_bytes` holds `67108864`, which is exactly 64 x 1024 x 1024 bytes: the limit is a number in the kernel's cgroup files, and Docker's `inspect` agrees. In the `hog` run, the Python program tries to allocate a 200 MB block. The kernel stops it, the container exits with **exit code 137**, and `docker inspect` says `OOMKilled=true` ("OOM" is out of memory). In the `fine` run, a 20 MB block fits in 64 MB, so the program prints its size and exits with code 0. The `--memory-swap=64m` option is there so the process cannot spill the extra memory onto disk (swap), which would hide the kill. Exit code 137 is 128 + 9, where 9 is the number of the "kill" signal (SIGKILL): you will see 137 in many "why did my container die" investigations, and memory limits are the commonest cause.
 
-**5. The three limits you will meet most often.** `--memory=512m` caps memory. `--cpus=0.5` allows at most half a processor core's worth of time. `--pids-limit=100` caps the number of processes, which stops a runaway program from creating processes without end. All three are written into cgroup files by the kernel, as the memory one was above. Only the memory one was run here, and the others behave in the same way but were not captured.
+**5. The three limits you will meet most often.** `--memory=512m` caps memory. `--cpus=0.5` allows at most half a processor core's worth of time. `--pids-limit=100` caps the number of processes, which stops a runaway program from creating processes without end. All three are written into cgroup files by the kernel, as the memory one was above. The processor and process-count limits were run for real too:
+
+```
+$ docker run -d --name cpu1 --cpus=0.5 pybase:1 sleep 300
+ee13accb0a01
+$ docker inspect -f "NanoCpus={{.HostConfig.NanoCpus}}" cpu1
+NanoCpus=500000000
+$ docker exec cpu1 cat /sys/fs/cgroup/cpu/cpu.cfs_quota_us /sys/fs/cgroup/cpu/cpu.cfs_period_us   (what the container sees: the kernel budget, in microseconds)
+50000
+100000
+
+$ docker run --name pid1 --pids-limit=5 pybase:1 python3 -c "..."   (start 20 sleeping processes one after another, until the kernel says no)
+stopped after 4 processes: BlockingIOError [Errno 11] Resource temporarily unavailable
+PidsLimit=5
+```
+
+**How to read this output:** `--cpus=0.5` is stored by Docker as `NanoCpus=500000000` (half a processor, in billionths). Inside the container, the kernel's own budget file says the container may use **50000 microseconds of processor time in every 100000-microsecond period**, which is exactly half. In the second run the container is allowed at most 5 processes (`--pids-limit=5`; the Python program itself is one of them). The program asks for 20 sleeping processes, and after **4** the kernel refuses the next one: the error `BlockingIOError ... Resource temporarily unavailable` is how a process-count limit looks to the program. The limit is the reason a runaway program cannot fill the machine with processes.
 
 ### Connecting back
 

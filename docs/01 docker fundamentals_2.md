@@ -2,7 +2,7 @@
 
 This is part 2 of doc 01. Part 1 ([`01 docker fundamentals_1.md`](01%20docker%20fundamentals_1.md)) explained why containers exist, how they differ from virtual machines, and that a container is a process with a limited view (namespaces) and a limited budget (cgroups). This part answers the next three questions in order: **what are the programs that make `docker run` work** ([section 5](#5-the-parts-the-docker-command-the-daemon-containerd-and-runc)), **what is an image made of** ([section 6](#6-images-and-layers-what-an-image-is-made-of)), and **how are images named and shared** ([section 7](#7-registries-tags-and-digests-how-images-are-named-and-shared)).
 
-As in part 1, every output is from a real run of Docker 29.10.2, and the stand-in image `pybase:1` takes the place of `python:3.13-slim` (see [section 10](01%20docker%20fundamentals_3.md#10-how-the-output-in-this-doc-was-actually-captured)). Commands that need the internet are marked as commands for you to run.
+As in part 1, every output is from a real run of Docker 29.10.2, and the stand-in image `pybase:1` takes the place of `python:3.13-slim` (see [section 10](01%20docker%20fundamentals_3.md#10-how-the-output-in-this-doc-was-actually-captured)). The three commands that need Docker Hub and an account (`pull`, `login`, `push`) could not be run here, so the doc shows a **sample output from Docker's own documentation** for each, clearly labelled.
 
 **Common questions about this part, and where each one is answered:**
 
@@ -309,17 +309,86 @@ app-one          1         cf78f3320844
 
 **4. The digest is the safe name.** A tag can be moved; a digest cannot, because it is computed from the image's contents, and a different image has a different digest. A registry reports the digest when an image is pulled or pushed (`docker pull python:3.13-slim` ends with a `Digest: sha256:...` line), and `image@sha256:...` always means exactly that image. The images in this doc live only on this machine, so they have no registry digest; what does exist locally is the image id shown above, which is the same kind of fingerprint.
 
-**5. Commands for you to run: pulling and pushing.** These need the internet (and, for pushing, a Docker Hub account), so they were **not run here and no output is shown**:
+**5. Pulling, logging in, tagging and pushing.** These four commands need Docker Hub and a Docker Hub account, which the machine used here cannot reach, so **none of them was run here**. In place of captured output, each one below has a **sample output taken from Docker's own documentation**, labelled as such. The names, digests and layer ids in a sample belong to the documentation's own example, so they will be different on your machine: what a sample is for is to show the **shape** of the output and what each line means. The commands to type are these:
 
 ```
 docker pull python:3.13-slim                       # download the image from Docker Hub
 docker images python                               # list it: repository, tag, id, size
-docker login                                       # asks for your Docker Hub user name and password
+docker login                                       # sign in to Docker Hub
 docker tag app-one:1 YOURNAME/app-one:2.0.1        # give it a name that starts with your Docker Hub user name
 docker push YOURNAME/app-one:2.0.1                 # upload it
 ```
 
-**What each command does:** `docker pull` downloads an image and its layers (and skips layers you already have, which is the layer sharing of [section 6](#6-images-and-layers-what-an-image-is-made-of) at work). `docker login` stores your credentials so that `push` is allowed. `docker tag` renames for upload: a push goes to the registry named by the image's name, and on Docker Hub the namespace must be your own user name. `docker push` uploads only the layers the registry does not already have. Doc 17 (Artifactory) covers a registry you run inside a company.
+**What each command does:** `docker pull` downloads an image and its layers (and skips layers you already have, which is the layer sharing of [section 6](#6-images-and-layers-what-an-image-is-made-of) at work). `docker images python` lists what you now have, in the same table shape as the real `docker images` output in item 2 above. `docker login` stores your credentials so that `push` is allowed. `docker tag` renames for upload: a push goes to the registry named by the image's name, and on Docker Hub the namespace must be your own user name (item 2 shows `docker tag` for real). `docker push` uploads only the layers the registry does not already have. Doc 17 (Artifactory) covers a registry you run inside a company.
+
+**5a. `docker pull`: sample from Docker's documentation, not run here.** The source is the [docker image pull reference](https://docs.docker.com/reference/cli/docker/image/pull/), which pulls `debian`:
+
+```
+$ docker pull debian
+Using default tag: latest
+latest: Pulling from library/debian
+e756f3fdd6a3: Pull complete
+Digest: sha256:3f1d6c17773a45c97bd8f158d665c9709d7b29ed7917ac934086ad96f92e4510
+Status: Downloaded newer image for debian:latest
+docker.io/library/debian:latest
+```
+
+**How to read this sample, line by line:**
+
+- `Using default tag: latest`: no tag was typed, so Docker used `latest` (the default from the table in item 1). With `python:3.13-slim` this line does not appear, because you gave a tag.
+- `latest: Pulling from library/debian`: the tag, then the repository it comes from. `library` is the namespace of Docker's official images, filled in by default (item 1).
+- `e756f3fdd6a3: Pull complete`: one line per layer. The first 12 characters of the layer's fingerprint, then the state. `Pull complete` means this layer was downloaded. A layer you already have prints `Already exists` instead (a sample of this appears in the Docker docs' own `node` example), which is the layer sharing from [section 6](#6-images-and-layers-what-an-image-is-made-of). This sample image has one layer; `python:3.13-slim` will have several, with other ids.
+- `Digest: sha256:3f1d6c...`: the digest of the image, the fixed fingerprint from item 4. This is the line to copy if you want to pin the exact image, as `debian@sha256:3f1d6c...`.
+- `Status: Downloaded newer image for debian:latest`: the result. If you already had that exact image, the status says the image is up to date.
+- `docker.io/library/debian:latest`: the full name Docker used, with every default filled in (registry `docker.io`, namespace `library`, tag `latest`).
+
+**5b. `docker login`: sample from Docker's documentation, not run here.** The source is the Docker Hub guide [Share your image on Docker Hub](https://docs.docker.com/learn/content/share-your-image-on-docker-hub/). By default the command signs you in through your browser:
+
+```
+$ docker login
+USING WEB-BASED LOGIN
+
+i Info -> To sign in with credentials on the command line, use 'docker login -u <username>'
+
+Your one-time device confirmation code is: WDHB-QCXP
+Press ENTER to open your browser or submit your device code here: https://login.docker.com/activate
+
+Waiting for authentication in the browser...
+Login Succeeded
+```
+
+**How to read this sample, line by line:**
+
+- `USING WEB-BASED LOGIN`: Docker is not asking for a password in the terminal. It sends you to the browser, so your password is typed on the website, not into the command.
+- The `Info` line says the other way exists: `docker login -u YOURNAME` asks for your user name and then for a password or an access token in the terminal.
+- `Your one-time device confirmation code is: ...`: a short code, valid once, that links the terminal to the browser session. The code in this sample is the documentation's own example, and yours will differ.
+- `Press ENTER to open your browser ...`: pressing Enter opens the page, where you sign in and confirm the code.
+- `Waiting for authentication in the browser...`: the command waits until you have finished there.
+- `Login Succeeded`: you are signed in. Docker stores the credential (in the operating system's credential store if Docker Desktop manages it, as the [docker login reference](https://docs.docker.com/reference/cli/docker/login/) describes), so you sign in once per machine and not before every push.
+
+**5c. `docker push`: sample from Docker's documentation, not run here.** The source is the [Docker Hub quickstart](https://docs.docker.com/docker-hub/quickstart/) (shortened here: the middle `Mounted` lines are cut, marked with `...`):
+
+```
+$ docker push mobyismyname/nginx-custom
+Using default tag: latest
+The push refers to repository [docker.io/mobyismyname/nginx-custom]
+d0e011850342: Pushed
+e4e9e9ad93c2: Mounted from library/nginx
+6ac729401225: Mounted from library/nginx
+...
+98b5f35ea9d3: Mounted from library/nginx
+latest: digest: sha256:7f5223ae866e725a7f86b856c30edd3b86f60d76694df81d90b08918d8de1e3f size: 1985
+```
+
+**How to read this sample, line by line:**
+
+- `Using default tag: latest`: the command had no tag after the name, so `latest` was pushed.
+- `The push refers to repository [docker.io/mobyismyname/nginx-custom]`: where the image is going: registry `docker.io`, then your namespace (`mobyismyname` is the documentation's example user name) and the repository. This is why the name of an image decides where it goes ([section 7](#7-registries-tags-and-digests-how-images-are-named-and-shared), item 1).
+- `d0e011850342: Pushed`: a layer that the registry did not have, uploaded now. In this sample it is the only new layer.
+- `e4e9e9ad93c2: Mounted from library/nginx`: a layer that the registry **already has** because it belongs to the public `nginx` image the example was built on, so nothing is uploaded: it is only linked into your repository. This is layer sharing, from [section 6](#6-images-and-layers-what-an-image-is-made-of), applied to uploads, and it is why pushing a small change is fast.
+- `latest: digest: sha256:7f5223... size: 1985`: the tag that now points at this image, the **digest** of what was uploaded (the fingerprint from item 4), and `size`, which is the size of the image's manifest (the small description file that lists its layers), not the size of the image. A registry hands you this digest at the end of every push, and it is what you pin to deploy exactly this image.
+
+If `docker push` ends with `requested access to the resource is denied`, the two usual causes are that you have not logged in, or that the image name does not start with your Docker Hub user name (the [Docker documentation](https://docs.docker.com/get-started/docker-concepts/building-images/build-tag-and-publish-an-image.md) names both as the thing to check).
 
 **6. What to use in production.** A specific version tag for base images (`python:3.13-slim`, not `python:latest`), a unique tag for your own images (the version number or the commit id), and for the highest safety the digest.
 
