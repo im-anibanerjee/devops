@@ -15,6 +15,8 @@ As before, every output is from a real run of Docker 29.10.2, with the stand-in 
 - What did this doc run for real, what is the stand-in image made of, and what must I run myself? → [section 10](#10-how-the-output-in-this-doc-was-actually-captured)
 - What are the interview questions and the solved practice questions? → [section 11](#11-interview-questions-and-practice-questions)
 - Does a container hold an image, or an image hold a container? How do the two relate, and where do they come back in the Kubernetes, Jenkins and Artifactory docs? → [section 12](#12-image-and-container-how-the-two-relate-and-where-they-come-back-in-the-rest-of-the-series)
+- Is Docker the image? What are the PID, NET, MNT and UTS walls and the budget of a container, what is a process, and is an app such as Claude Desktop a process? → [section 13](#13-a-container-is-a-process-with-walls-and-a-budget-what-that-means-and-is-an-app-on-your-computer-a-process-too)
+- What is a process tree, and why does it matter for a container (stopping, orphans, zombies)? → [section 14](#14-what-is-a-process-tree-and-why-does-it-matter-for-containers)
 
 ---
 
@@ -510,3 +512,118 @@ NAMES     IMAGE
 ### Connecting back
 
 The simple version said the image is a sealed package and the container is a running copy of it. The run shows exactly that: one image ID, two containers with their own files, and an image that survives when the containers are gone. The sealed meal kit is the stack of read-only layers; the meal being cooked is the container with its thin writable layer. The kit is never used up, which is why one image can start any number of containers, in this doc on one machine and later in the series on a whole cluster.
+
+---
+
+## 13. A container is a process with walls and a budget: what that means, and is an app on your computer a process too?
+
+**The question, in one clear form:** is "Docker" the image, and is a container something built only to run an image? When a container is called "a process with a limited view and a limited budget", what are the four walls (PID, NET, MNT and UTS) and what is the budget? And what is a "process" on an operating system: is an app such as Claude Desktop running on a computer a process?
+
+### Simple version
+
+First a correction. **Docker is not the image.** Docker is the tool on your computer that **builds images** and **starts containers**. The image is the sealed package. A container is not built in advance to receive an image: it is the **running result** of starting an image. "To run an image you need a container" is right in this sense: running an image means starting a container from it.
+
+A **process** is any program that is running right now. A container is a process (or a few processes) that Docker starts from an image, with two things added:
+
+- **walls** that control what it can *see*, and
+- a **budget** that controls what it can *use*.
+
+Yes, an app such as Claude Desktop that is open on your computer is a process. It is in fact several processes working together (section 14 explains how they are arranged).
+
+### Real-life example
+
+A program file on disk is like a recipe in a book. Nothing happens until someone cooks. The **process** is the cooking happening right now. On Windows, open Task Manager: every running program has a row, with a name, a number (its **PID**, process ID) and the memory it uses. Each of those rows is a process.
+
+Now put one cook in a small glass-walled room. The cook sees only that room (the walls), and the room has a limited gas supply and a limited fridge (the budget). The room is the container and the cook is the process.
+
+### Real-world use case
+
+The Accounts API of this series is a Python program. On a server, `docker run accounts-api:1.0` starts it as a process inside walls and with a budget. Because of the walls, two such containers cannot see or disturb each other. Because of the budget, one runaway container cannot use all the memory of the server. This is why one server can safely run many containers.
+
+### Technical deep dive
+
+**1. What a process is.** The operating system loads a program from disk into memory and gives it a **PID**, its own memory, a list of open files and a place in the scheduler's queue. The program file is passive. The process is the active, running thing. One program can be running as several processes at once: apps like Claude Desktop, and web browsers, start several, which is why Task Manager shows several rows for them.
+
+**2. The four walls** are Linux **namespaces**. Each one hides a part of the system from the process, so the process sees its own private version:
+
+| Wall | Short for | What the process sees |
+|---|---|---|
+| **PID** | process IDs | Only its own processes. Its first process thinks it is number 1, while the host sees a different number. |
+| **NET** | network | Only its own network interfaces, IP address and ports. |
+| **MNT** | mounts | Only its own file system view, built from the layers of the image. |
+| **UTS** | hostname | Its own hostname. |
+
+**How to read this table:** the left column is the wall, and the right column is what the process cannot see beyond. Linux has more namespaces (IPC, user, cgroup), but these four are enough to understand the idea. The PID wall was proven with a real run in [doc 01 section 4](01%20docker%20fundamentals_1.md#4-what-a-container-really-is-a-process-with-a-limited-view-and-a-limited-budget).
+
+**3. The budget** is a set of **cgroups** (control groups). They limit how much memory, how much CPU time and how many processes the container may use. A container that goes over its memory limit is killed with **exit code 137**; [doc 01 section 4](01%20docker%20fundamentals_1.md#4-what-a-container-really-is-a-process-with-a-limited-view-and-a-limited-budget) and [doc 01 section 9](01%20docker%20fundamentals_3.md#9-the-life-of-a-container-states-exit-codes-and-what-stop-really-does) show both with real output.
+
+**4. Why a container is not a tiny computer.** It is an ordinary Linux process with namespaces for the view and cgroups for the budget. It uses the **kernel** (the core of the operating system) of the host, so a Linux container needs a Linux kernel. On Windows, Docker Desktop therefore runs a small hidden Linux machine and starts the containers inside it. [doc 01 section 3](01%20docker%20fundamentals_1.md#3-a-container-is-not-a-small-virtual-machine) compares this with a virtual machine.
+
+**5. What was and was not run for this section.** This section adds explanation. The runs that prove the walls and the budget are in [doc 01 section 4](01%20docker%20fundamentals_1.md#4-what-a-container-really-is-a-process-with-a-limited-view-and-a-limited-budget), and nothing new was run for it.
+
+### Connecting back
+
+The simple version said a container is a process with walls and a budget. The table shows the walls (PID, NET, MNT, UTS) and the paragraph on cgroups shows the budget. The process is the cook, the namespaces are the glass walls, the cgroups are the gas and fridge budget. The image is the recipe kit, and Docker is the kitchen that sets all this up when you type `docker run`.
+
+---
+
+## 14. What is a process tree, and why does it matter for containers?
+
+**The question, in one clear form:** what is a process tree, and how does it apply to an app like Claude Desktop and to a container?
+
+### Simple version
+
+Every process (except the very first one the computer starts) is started by another process. The starter is the **parent** and the new process is the **child**. Draw those links and you get a family tree of running programs: a **process tree**.
+
+So when an app "is several processes", they are not unrelated: one main process starts helpers, and those can start more helpers, like a manager who hires staff who hire assistants.
+
+### Real-life example
+
+A restaurant kitchen. The head chef (the parent process) starts a sous-chef for sauces and another for grills (two children). The sous-chef for sauces calls a helper to chop onions (a grandchild). If you tell the head chef "close the kitchen", the head chef tells the others. If the head chef walks out without telling them, the staff are left on their own.
+
+On Windows, the Task Manager **Processes** tab shows this: an app has a small arrow, and when you expand it you see its helper processes underneath. That grouping is a process tree view.
+
+### Real-world use case
+
+A container's **first process** (the one named in the `CMD`) is the top of the container's own little tree. Everything else the container runs is a child, grandchild and so on. This matters in three places:
+
+- **Stopping.** `docker stop` sends its signal (`SIGTERM`) to the first process only. If that process does not pass the signal down to its children, they are cut off ten seconds later (`SIGKILL`). [doc 01 section 9](01%20docker%20fundamentals_3.md#9-the-life-of-a-container-states-exit-codes-and-what-stop-really-does) shows this.
+- **Orphans and zombies.** If a parent ends before its child, the child is an **orphan** and is adopted by the container's process number 1. If process 1 is a program that never collects finished children, they stay as **zombies** (finished processes whose exit status was never read). Docker's `--init` option adds a tiny process 1 whose only job is to handle this. [doc 05 section 8](05%20docker%20security%20and%20production_3.md#8-what-production-expects-logs-to-stdout-health-checks-restart-policies) shows it with real runs.
+- **Pods and Jenkins.** A Kubernetes Pod ([doc 09 section 2](09%20pods%20and%20deployments_1.md#2-the-pod-one-or-more-containers-sharing-a-network-and-storage)) is a group of containers, and each container has its own tree. A Jenkins pipeline step that runs `sh` starts a shell, which starts the commands you wrote, which can start more: the same tree idea, on a Jenkins agent.
+
+### Technical deep dive — proven for real
+
+**1. Parent and child ids.** Every process has a **PID** and a **PPID** (the PID of its parent). Draw an arrow from each process to its parent and the result is a tree. The program that builds the tree view on Linux is `ps` with the `--forest` option, or `pstree`; on Windows, Task Manager and Process Explorer show it.
+
+**2. A real container tree.** A container was started with one shell that starts two `sleep` programs in the background and waits for them. The tree below was read from inside the container, and then the same processes were listed from the host. The run used the stand-in image `pybase:2` (the real equivalent is `python:3.13-slim`; Docker Hub could not be reached from the machine that ran this, as in [doc 01 section 10](01%20docker%20fundamentals_3.md#10-how-the-output-in-this-doc-was-actually-captured)).
+
+```
+$ docker run -d --name d01t pybase:2 sh -c "sleep 120 & sleep 120 & wait"
+$ docker exec d01t python3 /tree.py
+1 sh
+  7 sleep
+  8 sleep
+9 python3
+$ docker top d01t -eo pid,ppid,comm
+PID                 PPID                COMMAND
+3189                3164                sh
+3204                3189                sleep
+3205                3189                sleep
+```
+
+The small program `/tree.py` that printed the tree inside the container reads each process's number and its parent's number from the `/proc` folder and indents every child under its parent. It was copied into the container for this run only and is not part of any image.
+
+**How to read this output:**
+
+- Inside the container, `sh` is process number **1**. It is the top of the tree, because the PID wall hides everything outside. Its two children are the two `sleep` programs, numbers 7 and 8, both started by `sh`.
+- The line `9 python3` is not part of the tree of the container's program. It is the tree-printing script itself, started by `docker exec`. It has no parent inside the container, so it is shown as its own top-level line.
+- `docker top` lists the same three processes as the host sees them: `sh` is **3189**, and its children are **3204** and **3205**. The `PPID` column says that both `sleep` processes have parent 3189, the `sh`. The numbers differ from the numbers inside (1, 7 and 8) because the PID wall gives the container a private numbering. This is the same wall as in [doc 01 section 4](01%20docker%20fundamentals_1.md#4-what-a-container-really-is-a-process-with-a-limited-view-and-a-limited-budget).
+- The container ended up with exactly one tree. The host shows the same shape, with different numbers.
+
+**3. Why the shape is useful.** From the tree you can answer: which process do I signal to stop everything, which processes are left if one dies, and which process will adopt orphans. In a container the answer to the last two is always "process 1", which is why a poor process 1 causes slow stops and zombies.
+
+**4. What was and was not run.** The run in point 2 ran for real on Docker 29.10.2. The Task Manager description is a description of how Windows shows processes, not something this doc ran.
+
+### Connecting back
+
+The simple version said a process tree is the family of parents and children. The run shows it with real numbers: `sh` is the parent and the two `sleep` programs are its children, once with the container's private numbers and once with the host's. Claude Desktop on your computer is the same kind of family, a main process with helpers, and a container is that idea with walls and a budget around the top of one family.
