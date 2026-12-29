@@ -21,6 +21,7 @@ This is part 1 of 3. It covers what doc 01 adds and the folder after it ([sectio
 - What are the states of a container, what does exit code 137 mean, and what does `docker stop` really do? → [section 9](01%20docker%20fundamentals_3.md#9-the-life-of-a-container-states-exit-codes-and-what-stop-really-does)
 - Which parts of this doc ran for real, and which are commands for me to run? → [section 10](01%20docker%20fundamentals_3.md#10-how-the-output-in-this-doc-was-actually-captured)
 - What are the interview questions and the practice questions for this doc? → [section 11](01%20docker%20fundamentals_3.md#11-interview-questions-and-practice-questions)
+- Does a container hold an image, or an image hold a container? How do the two relate, and where do they come back in the Kubernetes, Jenkins and Artifactory docs? → [section 12](01%20docker%20fundamentals_3.md#12-image-and-container-how-the-two-relate-and-where-they-come-back-in-the-rest-of-the-series)
 
 ---
 

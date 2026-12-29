@@ -14,6 +14,7 @@ As before, every output is from a real run of Docker 29.10.2, with the stand-in 
 - Why do programs in containers need to handle SIGTERM? → [section 9](#9-the-life-of-a-container-states-exit-codes-and-what-stop-really-does)
 - What did this doc run for real, what is the stand-in image made of, and what must I run myself? → [section 10](#10-how-the-output-in-this-doc-was-actually-captured)
 - What are the interview questions and the solved practice questions? → [section 11](#11-interview-questions-and-practice-questions)
+- Does a container hold an image, or an image hold a container? How do the two relate, and where do they come back in the Kubernetes, Jenkins and Artifactory docs? → [section 12](#12-image-and-container-how-the-two-relate-and-where-they-come-back-in-the-rest-of-the-series)
 
 ---
 
@@ -402,3 +403,110 @@ Docker questions come up in almost every backend and devops interview, usually s
 ### Connecting back
 
 The simple version said there are interview questions with short answers and practice questions with real solutions. The twelve answers each point back to the section that proves them, and the eight practice questions turn the same ideas (the pid number, the memory kill, the shared layers, the ten-second stop) into commands you can type and compare against the captured output.
+
+---
+
+## 12. Image and container: how the two relate, and where they come back in the rest of the series
+
+### Simple version
+
+An **image** is a sealed, read-only package: your program plus everything it needs to run. A **container** is what you get when you **start** that package: a running copy of the image. Neither one holds the other. You do not "load an image into a container". You **start a container from an image**.
+
+The order is always the same: the image comes first (`docker build` makes it, or `docker pull` fetches it), then `docker run` starts a container from it. The image is not changed by this, so the same image can start many containers, and removing a container never removes the image.
+
+If you are thinking of a shipping container, the picture needs one swap. In shipping, the box is the container and the goods go inside. In Docker, the sealed box with the goods packed inside is the **image**. The **container** is that box opened and running on a machine. The crane and the ship that handle any standard box are the Docker engine.
+
+### Real-life example
+
+A meal kit: a recipe card and pre-measured ingredients, sealed in a box.
+
+- The sealed kit on the shelf is the **image**. Nothing in it changes.
+- Cooking one meal from it is a **container**. Cook three meals from the same kit and you have three separate containers, each with its own pan and its own mess.
+- Throw one meal away: the kit is still on the shelf, ready for the next one.
+
+A second way to see it: an installer file and a running program. The installer file (a `.exe`) never changes. Each time you open the program you get a running copy, and what you type into one copy is not in the other.
+
+| Question | Answer |
+|---|---|
+| Does a container hold an image? | No. A container is made from an image and uses its layers read-only. |
+| Does an image hold a container? | No. The image exists before any container does and is not changed by them. |
+| Which comes first? | The image. No image, no container. |
+| How many containers can one image start? | As many as the machine can run. |
+| What happens to the image when a container is removed? | Nothing. It stays. |
+| What does "run an image" mean? | Start a new container from that image. |
+
+**How to read this table:** each row is a question beginners ask, with the short answer. If one answer surprises you, the real run in the technical part below shows it with commands.
+
+### Real-world use case
+
+A company builds the Accounts API **once** into an image named `accounts-api:1.0` and stores it in a registry (a shared store of images). After that:
+
+- the test server starts 1 container from it,
+- the production servers start 3 containers from the same image, and
+- a developer's laptop starts 1 more.
+
+All five behave the same, because they all come from the same sealed image. That is why, later in this series, Jenkins builds the image once, Artifactory stores it, and Kubernetes only starts and stops containers from it. Nothing is rebuilt on the way.
+
+### Technical deep dive — proven for real
+
+**1. What each one is.** An **image** is an ordered stack of read-only **layers** plus metadata (the default command `CMD`, environment variables, the working folder). It is identified by an image ID and by a **digest** (a fingerprint of its contents) and, once built, it never changes ([doc 01 section 6](01%20docker%20fundamentals_2.md#6-images-and-layers-what-an-image-is-made-of), [doc 01 section 7](01%20docker%20fundamentals_2.md#7-registries-tags-and-digests-how-images-are-named-and-shared)). A **container** is an ordinary process on the host, kept apart by **namespaces** (what it can see) and limited by **cgroups** (what it can use) ([doc 01 section 4](01%20docker%20fundamentals_1.md#4-what-a-container-really-is-a-process-with-a-limited-view-and-a-limited-budget)). Its file system is the image's layers stacked read-only, with one thin **writable layer** on top. `docker build` creates an image; `docker run` creates a container (`docker create`) and starts it (`docker start`) in one step.
+
+**2. One image, two containers: a real run.** The run below used the stand-in image `pybase:2` (the real equivalent is `python:3.13-slim`; Docker Hub could not be reached from the machine that ran this, the same stand-in situation as in [doc 01 section 10](01%20docker%20fundamentals_3.md#10-how-the-output-in-this-doc-was-actually-captured)). The output is pasted as it was printed; only the container IDs are left out.
+
+```
+$ docker images pybase:2
+IMAGE      ID             DISK USAGE   CONTENT SIZE   EXTRA
+pybase:2   a72c4e499215        124MB         33.2MB        
+$ docker run -d --name d01x-a pybase:2 sleep 300
+$ docker run -d --name d01x-b pybase:2 sleep 300
+$ docker ps --filter name=d01x- --format "table {{.Names}}\t{{.Image}}\t{{.Status}}"
+NAMES     IMAGE      STATUS
+d01x-b    pybase:2   Up Less than a second
+d01x-a    pybase:2   Up Less than a second
+$ docker exec d01x-a sh -c "echo hello-from-a > /note.txt; ls /note.txt"
+/note.txt
+$ docker exec d01x-b ls /note.txt
+ls: cannot access '/note.txt': No such file or directory
+$ docker diff d01x-a
+A /note.txt
+$ docker rm -f d01x-a d01x-b
+d01x-a
+d01x-b
+$ docker images pybase:2
+IMAGE      ID             DISK USAGE   CONTENT SIZE   EXTRA
+pybase:2   a72c4e499215        124MB         33.2MB        
+$ docker ps -a --filter name=d01x-
+NAMES     IMAGE
+```
+
+**How to read this output:**
+
+- The first `docker images` line shows one image, ID `a72c4e499215`. That is the sealed kit.
+- The two `docker run -d` commands start two containers, `d01x-a` and `d01x-b`, from that one image. `-d` runs them in the background, `--name` names them, and `sleep 300` is just a program that keeps them alive. `docker ps` then lists both containers, and the IMAGE column names the same image for both.
+- The `docker exec` on `d01x-a` writes a file `/note.txt` inside that container. The same `ls` on `d01x-b` says the file does not exist: each container has its own writable layer, so what happens in one is invisible to the other.
+- `docker diff d01x-a` shows `A /note.txt`: `A` means added. The only change compared with the image is the one file, and it lives in the writable layer of the container, not in the image.
+- After `docker rm -f` the last `docker images` shows the same image with the same ID and size, and `docker ps -a` shows no containers left. Removing the containers (and their writable layers, and the note) did not touch the image.
+
+**3. The order in doc 02.** In [doc 02 section 2](02%20dockerfiles%20and%20images_1.md#2-what-a-dockerfile-is-and-what-docker-build-does-with-it) you first have the image (`docker build` reads the Dockerfile and makes it), and only then run it as a container. That is the same order as above. The Dockerfile is the recipe for the image; it never describes a running container.
+
+**4. Why it matters later.** Everything in the rest of the series uses this one idea: build an image once, start many containers from it. The table shows where each later doc uses it.
+
+| Where | What it shows about image and container |
+|---|---|
+| [doc 02 section 2](02%20dockerfiles%20and%20images_1.md#2-what-a-dockerfile-is-and-what-docker-build-does-with-it) and [doc 02 section 10](02%20dockerfiles%20and%20images_4.md#10-the-dockerfile-for-the-fastapi-app-line-by-line) | A Dockerfile builds an image; the Accounts API image is built line by line |
+| [doc 03 section 8](03%20docker%20networking%20and%20volumes_4.md#8-the-data-loss-demonstration-and-the-fix) | A container's writable layer is lost when the container is removed; a volume keeps data |
+| [doc 04 section 4](04%20docker%20compose_2.md#4-the-accounts-api-with-postgresql-line-by-line) | Compose starts several containers (the API and PostgreSQL) from their images |
+| [doc 08 section 2](08%20kubernetes%20fundamentals_1.md#2-why-kubernetes-what-docker-alone-cannot-do) | Kubernetes starts and stops containers; it does not build images |
+| [doc 08 section 5](08%20kubernetes%20fundamentals_2.md#5-what-happens-between-kubectl-apply-and-a-running-pod) | Between `kubectl apply` and a running Pod, the node pulls the image and starts the container |
+| [doc 09 section 2](09%20pods%20and%20deployments_1.md#2-the-pod-one-or-more-containers-sharing-a-network-and-storage) and [doc 09 section 5](09%20pods%20and%20deployments_2.md#5-deployments-scaling-and-rolling-updates) | A Pod holds containers; a Deployment keeps N copies and a rolling update starts containers from a new image tag |
+| [doc 13 section 2](13%20kubernetes%20for%20the%20fastapi%20app_1.md#2-the-manifests-for-the-accounts-api-and-postgresql-line-by-line) | The `image:` line of the manifests names the image the cluster must start |
+| [doc 16 section 6](16%20jenkins%20pipeline%20for%20the%20fastapi%20app_3.md#6-building-the-docker-image-and-tagging-it) | Jenkins builds and tags the image once per commit (`<build>-<sha7>`) |
+| [doc 17 section 3](17%20artifactory%20fundamentals_1.md#3-local-remote-and-virtual-repositories) and [doc 18 section 2](18%20artifactory%20with%20docker%20pip%20and%20jenkins_1.md#2-docker-login-tag-push-and-pull-against-artifactory) | Artifactory stores the image; `docker login`, `tag`, `push` and `pull` move it |
+
+**How to read this table:** the left column is the doc and section, and the right column is what that part says about the image or the container. Reading these rows top to bottom follows one image from the Dockerfile to the cluster.
+
+**5. What is and is not proven here.** The run in point 2 ran for real on Docker 29.10.2. The Kubernetes, Jenkins and Artifactory rows are pointers: what those docs ran for real and what they only show as labelled samples is said in their own "how the output was captured" sections ([doc 08 section 12](08%20kubernetes%20fundamentals_5.md#12-how-the-output-in-this-doc-was-actually-captured), [doc 16 section 13](16%20jenkins%20pipeline%20for%20the%20fastapi%20app_7.md#13-how-the-output-in-this-doc-was-actually-captured), [doc 18 section 7](18%20artifactory%20with%20docker%20pip%20and%20jenkins_4.md#7-how-the-output-in-this-doc-was-actually-captured)).
+
+### Connecting back
+
+The simple version said the image is a sealed package and the container is a running copy of it. The run shows exactly that: one image ID, two containers with their own files, and an image that survives when the containers are gone. The sealed meal kit is the stack of read-only layers; the meal being cooked is the container with its thin writable layer. The kit is never used up, which is why one image can start any number of containers, in this doc on one machine and later in the series on a whole cluster.
