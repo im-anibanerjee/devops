@@ -23,7 +23,7 @@ Writing an essay on a whiteboard in a rented room, against writing it in a noteb
 
 ### Real-world use case
 
-Every deployment replaces containers: a new image version, a crashed host, a scheduled restart. If the database container is replaced without a volume, production loses all its data. This is the most expensive mistake in the Docker part of the series, and the reason a database in Kubernetes is a StatefulSet with a PersistentVolumeClaim ([doc 11 section 6](11%20config%20secrets%20and%20storage_3.md#6-statefulsets-why-a-database-is-not-a-deployment)) and not an ordinary Deployment.
+Every deployment replaces containers: a new image version, a crashed host, a scheduled restart. If the database container is replaced without a volume, production loses all its data. This is the most expensive mistake in the Docker part of the series, and the reason a database in Kubernetes is a StatefulSet with a PersistentVolumeClaim ([doc 16 section 6](16%20config%20secrets%20and%20storage_3.md#6-statefulsets-why-a-database-is-not-a-deployment)) and not an ordinary Deployment.
 
 ### Technical deep dive — proven for real
 
@@ -216,7 +216,7 @@ psql: error: connection to server at "127.0.0.1", port 5432 failed: FATAL:  pass
 - The container starts. A query with the **old** password (`testpw-not-real`) works and counts 3 rows.
 - A query with the **new** password fails: `password authentication failed for user "accounts"`. The setting `POSTGRES_PASSWORD` is used only when the data folder is empty and the cluster is created (the stand-in's entrypoint checks for `PG_VERSION`; the real image works the same way). With an existing volume it is ignored. To change a password, change it inside PostgreSQL, and to start from scratch, remove the volume on purpose. [Doc 05 section 5](05%20docker%20security%20and%20production_2.md#5-secrets-what-not-to-do-and-what-to-do) covers how to pass secrets properly. (The two `psql` calls use `-h 127.0.0.1` to force password checking over TCP; over the local socket this server accepts the login without a password, which is how the first demos in part 2 ran.)
 
-**6. Rules that follow.** (a) A database container always gets a named volume. (b) Never share one data folder between two **running** PostgreSQL servers (not run here; the server refuses with a lock file, and two servers on one folder is how a cluster is destroyed). (c) The volume outlives the Compose project, so `docker compose down` keeps data and `down -v` deletes it ([doc 04 section 8](04%20docker%20compose_5.md#11-the-compose-commands-one-at-a-time)). (d) In Kubernetes the same job is done by a PersistentVolumeClaim ([doc 11 section 5](11%20config%20secrets%20and%20storage_2.md#5-persistentvolumes-claims-and-storage-classes)).
+**6. Rules that follow.** (a) A database container always gets a named volume. (b) Never share one data folder between two **running** PostgreSQL servers (not run here; the server refuses with a lock file, and two servers on one folder is how a cluster is destroyed). (c) The volume outlives the Compose project, so `docker compose down` keeps data and `down -v` deletes it ([doc 04 section 8](04%20docker%20compose_5.md#11-the-compose-commands-one-at-a-time)). (d) In Kubernetes the same job is done by a PersistentVolumeClaim ([doc 16 section 5](16%20config%20secrets%20and%20storage_2.md#5-persistentvolumes-claims-and-storage-classes)).
 
 ### Connecting back
 
@@ -236,7 +236,7 @@ Photocopying the contents of the luggage store. You send a clerk (the throwaway 
 
 ### Real-world use case
 
-Backups of volumes are part of running any database. The same pattern is used for moving data to another machine, for making a copy for testing, and for taking a safety copy before an upgrade. In Kubernetes the equivalents are a CronJob that runs a dump ([doc 11 section 7](11%20config%20secrets%20and%20storage_4.md#7-jobs-and-cronjobs)) and storage snapshots (not run here).
+Backups of volumes are part of running any database. The same pattern is used for moving data to another machine, for making a copy for testing, and for taking a safety copy before an upgrade. In Kubernetes the equivalents are a CronJob that runs a dump ([doc 16 section 7](16%20config%20secrets%20and%20storage_4.md#7-jobs-and-cronjobs)) and storage snapshots (not run here).
 
 ### Technical deep dive — proven for real
 

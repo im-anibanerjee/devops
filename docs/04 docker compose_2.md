@@ -26,7 +26,7 @@ Opening a small shop in the morning. The fridge (database) must be switched on a
 
 ### Real-world use case
 
-This is the layout of countless small services: one database, one schema job, one web app. Replace the Accounts API by another service and the file barely changes. The Kubernetes version ([doc 13 section 2](13%20kubernetes%20for%20the%20fastapi%20app_1.md#2-the-manifests-for-the-accounts-api-and-postgresql-line-by-line) and the schema Job of [doc 13 section 7](13%20kubernetes%20for%20the%20fastapi%20app_4.md#7-creating-the-database-tables-with-a-job-before-the-new-version)) has the same three parts under other names.
+This is the layout of countless small services: one database, one schema job, one web app. Replace the Accounts API by another service and the file barely changes. The Kubernetes version ([doc 19 section 2](19%20kubernetes%20for%20the%20fastapi%20app_1.md#2-the-manifests-for-the-accounts-api-and-postgresql-line-by-line) and the schema Job of [doc 19 section 7](19%20kubernetes%20for%20the%20fastapi%20app_4.md#7-creating-the-database-tables-with-a-job-before-the-new-version)) has the same three parts under other names.
 
 ### Technical deep dive — proven for real
 
@@ -246,10 +246,10 @@ This is the layout of countless small services: one database, one schema job, on
 
 **What each part does:**
 
-- Lines 1 to 15, the docstring: says why the file exists and how to run it, in plain words. The script is not in the image `accounts-api:1.0`, so images that need it add it with one `COPY` line (docs 13 and 16 do), and this stack mounts it.
+- Lines 1 to 15, the docstring: says why the file exists and how to run it, in plain words. The script is not in the image `accounts-api:1.0`, so images that need it add it with one `COPY` line (docs 19 and 24 do), and this stack mounts it.
 - Lines 23 and 24, `from app.config import settings` and `from app.models import Base`: the script uses the app's own settings (so `DATABASE_URL` is read the same way as in the app) and the app's table definitions. It must therefore run with the app code importable, in the app folder `/code`.
 - Lines 27 to 34, `create_tables`: opens a connection with SQLAlchemy's async engine and calls `Base.metadata.create_all`, which creates every table that **does not exist yet** and leaves existing tables and rows alone. That is why the script is **idempotent**: running it twice is the same as running it once. `engine.dispose()` closes the connections.
-- Lines 37 to 50, `main`, the retry loop: `--wait SECONDS` tells it to keep trying while the database is not accepting connections (an `OSError` or `ConnectionError`, the kinds raised for "connection refused" and "name not known"). The default is one try. The compose file does **not** use the retry option, on purpose: the health condition does the waiting ([section 5](04%20docker%20compose_3.md#5-depends_on-health-checks-and-the-first-start-problem)). The retry option is for places that have no health condition (doc 13's Kubernetes Job uses `--wait 60`).
+- Lines 37 to 50, `main`, the retry loop: `--wait SECONDS` tells it to keep trying while the database is not accepting connections (an `OSError` or `ConnectionError`, the kinds raised for "connection refused" and "name not known"). The default is one try. The compose file does **not** use the retry option, on purpose: the health condition does the waiting ([section 5](04%20docker%20compose_3.md#5-depends_on-health-checks-and-the-first-start-problem)). The retry option is for places that have no health condition (doc 19's Kubernetes Job uses `--wait 60`).
 
 The script was run three ways for real:
 

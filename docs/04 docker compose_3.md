@@ -245,7 +245,7 @@ $ bash hc.sh
 
 **How to read this output:** the script starts a database container and, in a loop, runs `pg_isready` twice (once through the socket, once with `-h 127.0.0.1`, which uses the network), printing a line only when the pair of answers changes (the `n` counter makes it stop after the pair has been good three times). At 0.0 s neither answers. At 0.9 s **the socket says `accepting connections` while the network says `no response`**. At 1.1 s both agree. The window is only about 0.2 seconds here, but it is real, and a check that asks the socket could report healthy in that window. That is why the compose file asks over the network: it tests the same path the API will use. The same detail applies to the real `postgres:16` image, which starts a similar temporary server on first start (I could not run that image here; this is the behaviour of the stand-in and a documented property of the official image's startup, not something I measured on `postgres:16`).
 
-**6. `depends_on` does not repair a database that goes away later.** The conditions apply at **start**. If the database stops while the API runs, Compose does nothing. The app then fails requests until the database is back (this app reconnects on each request), and a production setup adds restart policies ([section 10](04%20docker%20compose_5.md#10-development-against-production-override-files)) and, in Kubernetes, readiness probes ([doc 09 section 7](09%20pods%20and%20deployments_4.md#7-probes-liveness-readiness-and-startup)).
+**6. `depends_on` does not repair a database that goes away later.** The conditions apply at **start**. If the database stops while the API runs, Compose does nothing. The app then fails requests until the database is back (this app reconnects on each request), and a production setup adds restart policies ([section 10](04%20docker%20compose_5.md#10-development-against-production-override-files)) and, in Kubernetes, readiness probes ([doc 12 section 7](12%20pods%20and%20deployments_4.md#7-probes-liveness-readiness-and-startup)).
 
 ### Connecting back
 
@@ -265,7 +265,7 @@ A form with blanks. The blanks in the printed form (`${DB_PASSWORD}`) are filled
 
 ### Real-world use case
 
-The same compose file runs on a laptop (password `testpw-not-real`), in the pipeline (a value injected by Jenkins, [doc 15 section 8](15%20the%20jenkinsfile_3.md#8-credentials-in-a-pipeline-and-how-jenkins-hides-them)) and on a server (the real password, from a protected file), because the file contains only the names. `.env.example` is committed with made-up values; the real `.env` is kept out of git by `.gitignore`.
+The same compose file runs on a laptop (password `testpw-not-real`), in the pipeline (a value injected by Jenkins, [doc 22 section 8](22%20the%20jenkinsfile_3.md#8-credentials-in-a-pipeline-and-how-jenkins-hides-them)) and on a server (the real password, from a protected file), because the file contains only the names. `.env.example` is committed with made-up values; the real `.env` is kept out of git by `.gitignore`.
 
 ### Technical deep dive — proven for real
 

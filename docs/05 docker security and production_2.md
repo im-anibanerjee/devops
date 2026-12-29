@@ -28,7 +28,7 @@ A shared flat with a fixed electricity allowance for each room. The room with a 
 
 ### Real-world use case
 
-One container with a memory leak or an endless loop must not starve the other services on the same machine. In Kubernetes the same three budgets are written as **requests and limits** on every container ([doc 09 section 8](09%20pods%20and%20deployments_5.md#8-resource-requests-and-limits-and-oomkilled)), and a container that goes over its memory limit shows up as `OOMKilled`, which [doc 12 section 9](12%20kubectl%20and%20troubleshooting_3.md#9-oomkilled) troubleshoots. If you pick the numbers while still on Docker, you already know them when you get there.
+One container with a memory leak or an endless loop must not starve the other services on the same machine. In Kubernetes the same three budgets are written as **requests and limits** on every container ([doc 12 section 8](12%20pods%20and%20deployments_5.md#8-resource-requests-and-limits-and-oomkilled)), and a container that goes over its memory limit shows up as `OOMKilled`, which [doc 18 section 9](18%20kubectl%20and%20troubleshooting_3.md#9-oomkilled) troubleshoots. If you pick the numbers while still on Docker, you already know them when you get there.
 
 ### Technical deep dive: proven for real
 
@@ -177,7 +177,7 @@ $ docker run --rm --cpus 0.25 accounts-api:1.0 sh -c 'cat /sys/fs/cgroup/cpu/cpu
 - `--cpus 0.25` means a **quota** of 25000 microseconds of processor time in every period of 100000 (the last block shows the two kernel numbers). The same work needed the same processor time (1.1 s) but took **5.0 s** of wall clock, and the kernel reports `nr_throttled 42` of `nr_periods 55`: in 42 of the 55 tenth-of-a-second periods the container used up its quota and was paused for the rest of the period.
 - `--cpus 0.1`: wall clock 12.8 s, throttled in every period (140 of 140).
 - **A warning about these numbers:** the machine has 2 cores and is shared with other work, which was not measured during the capture. The wall-clock figures are therefore noisy; the processor time (about 1.0 to 1.1 s each time) and the throttle counters are the evidence to trust.
-- An app that is throttled does not crash: it just answers slower. That is why a CPU limit that is too low shows up as "the service is slow" and not as an error, and why Kubernetes advises care with CPU limits ([doc 09 section 8](09%20pods%20and%20deployments_5.md#8-resource-requests-and-limits-and-oomkilled)).
+- An app that is throttled does not crash: it just answers slower. That is why a CPU limit that is too low shows up as "the service is slow" and not as an error, and why Kubernetes advises care with CPU limits ([doc 12 section 8](12%20pods%20and%20deployments_5.md#8-resource-requests-and-limits-and-oomkilled)).
 
 **4. Where the numbers go in a Compose file.** The settings of the hardened setup, in the compose keys of [section 9](05%20docker%20security%20and%20production_4.md#9-the-hardened-accounts-api-image-and-compose-file): `mem_limit: 256m`, `memswap_limit: 256m`, `cpus: 1.0`, `pids_limit: 100`. Doc 04's `compose.prod.yaml` uses the other spelling, `deploy.resources.limits`, for the same budget ([doc 04 section 10](04%20docker%20compose_5.md#10-development-against-production-override-files)); both end up as the same kernel settings.
 
@@ -199,7 +199,7 @@ A spare key to the office. Taping it inside the front door of the office buildin
 
 ### Real-world use case
 
-Every real service has a database password and an API key, and leaked credentials in public images are a regular cause of breaches. The same rule drives the secret objects of Kubernetes ([doc 11 section 3](11%20config%20secrets%20and%20storage_1.md#3-secrets-encoded-is-not-encrypted)), the credential store of Jenkins ([doc 15 section 8](15%20the%20jenkinsfile_3.md#8-credentials-in-a-pipeline-and-how-jenkins-hides-them)) and the access tokens of Artifactory ([doc 18 section 2](18%20artifactory%20with%20docker%20pip%20and%20jenkins_1.md#2-docker-login-tag-push-and-pull-against-artifactory)): the secret lives in a store, and the platform injects it when the job or container starts.
+Every real service has a database password and an API key, and leaked credentials in public images are a regular cause of breaches. The same rule drives the secret objects of Kubernetes ([doc 16 section 3](16%20config%20secrets%20and%20storage_1.md#3-secrets-encoded-is-not-encrypted)), the credential store of Jenkins ([doc 22 section 8](22%20the%20jenkinsfile_3.md#8-credentials-in-a-pipeline-and-how-jenkins-hides-them)) and the access tokens of Artifactory ([doc 27 section 2](27%20artifactory%20with%20docker%20pip%20and%20jenkins_1.md#2-docker-login-tag-push-and-pull-against-artifactory)): the secret lives in a store, and the platform injects it when the job or container starts.
 
 ### Technical deep dive: proven for real
 
@@ -476,7 +476,7 @@ token created, no warning above this line
 
 **How to read this output:** the first run signs one token with the made-up 19-character key and gets the warning, then still prints `token created`: the warning is advice, not a refusal. The second uses a random 64-character hexadecimal key and the warning is gone. Generate a real key the same way, and never reuse the demo values.
 
-**4. Level 3: a secret store.** In production the files or variables come from a store: Kubernetes Secrets ([doc 11 section 3](11%20config%20secrets%20and%20storage_1.md#3-secrets-encoded-is-not-encrypted), mounted as files or injected as variables), Docker/Compose secrets ([section 9](05%20docker%20security%20and%20production_4.md#9-the-hardened-accounts-api-image-and-compose-file) runs this for real), Jenkins credentials ([doc 15 section 8](15%20the%20jenkinsfile_3.md#8-credentials-in-a-pipeline-and-how-jenkins-hides-them)) or a vault. The pattern is always the same as level 2: **the platform holds it, the container receives it at start**. Also remember: `.env` files must not be committed, and `.dockerignore` must list them, as [doc 02 section 7](02%20dockerfiles%20and%20images_3.md#7-the-dockerignore-file-what-stays-out-of-the-build) showed.
+**4. Level 3: a secret store.** In production the files or variables come from a store: Kubernetes Secrets ([doc 16 section 3](16%20config%20secrets%20and%20storage_1.md#3-secrets-encoded-is-not-encrypted), mounted as files or injected as variables), Docker/Compose secrets ([section 9](05%20docker%20security%20and%20production_4.md#9-the-hardened-accounts-api-image-and-compose-file) runs this for real), Jenkins credentials ([doc 22 section 8](22%20the%20jenkinsfile_3.md#8-credentials-in-a-pipeline-and-how-jenkins-hides-them)) or a vault. The pattern is always the same as level 2: **the platform holds it, the container receives it at start**. Also remember: `.env` files must not be committed, and `.dockerignore` must list them, as [doc 02 section 7](02%20dockerfiles%20and%20images_3.md#7-the-dockerignore-file-what-stays-out-of-the-build) showed.
 
 ### Connecting back
 

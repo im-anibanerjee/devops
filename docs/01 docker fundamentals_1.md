@@ -149,7 +149,7 @@ A block of flats against a row of separate houses. A virtual machine is a separa
 
 ### Real-world use case
 
-A server that needs to run twenty small services. With twenty virtual machines, there are twenty copies of an operating system in memory, each needing minutes to boot and gigabytes of disk. With twenty containers, there is one operating system and twenty fenced-in programs, each starting in about a second. Container platforms (Kubernetes, in docs 08 to 13) are built on exactly that cheapness.
+A server that needs to run twenty small services. With twenty virtual machines, there are twenty copies of an operating system in memory, each needing minutes to boot and gigabytes of disk. With twenty containers, there is one operating system and twenty fenced-in programs, each starting in about a second. Container platforms (Kubernetes, in docs 10 to 19) are built on exactly that cheapness.
 
 ### Technical deep dive — proven for real
 

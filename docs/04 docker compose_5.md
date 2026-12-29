@@ -492,7 +492,7 @@ A house has the main plan (`compose.yaml`) and four small notes on the fridge: t
 
 ### Real-world use case
 
-On every real project the same four files exist. The `.env` holds the passwords and ports of one machine and is never committed; the `.dockerignore` keeps secrets and test folders out of the build context (the folder sent to the builder, [doc 02 section 7](02%20dockerfiles%20and%20images_3.md#7-the-dockerignore-file-what-stays-out-of-the-build)); the `.gitignore` keeps `.env` and the secret files out of the repository; the `Dockerfile` builds the test image of [section 9](04%20docker%20compose_4.md#9-running-the-test-suite-inside-a-container) in the pipeline ([doc 16 section 5](16%20jenkins%20pipeline%20for%20the%20fastapi%20app_2.md#5-lint-and-the-tests-against-a-postgresql-service-container)).
+On every real project the same four files exist. The `.env` holds the passwords and ports of one machine and is never committed; the `.dockerignore` keeps secrets and test folders out of the build context (the folder sent to the builder, [doc 02 section 7](02%20dockerfiles%20and%20images_3.md#7-the-dockerignore-file-what-stays-out-of-the-build)); the `.gitignore` keeps `.env` and the secret files out of the repository; the `Dockerfile` builds the test image of [section 9](04%20docker%20compose_4.md#9-running-the-test-suite-inside-a-container) in the pipeline ([doc 24 section 5](24%20jenkins%20pipeline%20for%20the%20fastapi%20app_2.md#5-lint-and-the-tests-against-a-postgresql-service-container)).
 
 ### Technical deep dive
 

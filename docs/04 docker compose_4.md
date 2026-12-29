@@ -26,7 +26,7 @@ Writing a door code on the front of the envelope (an environment variable: every
 
 ### Real-world use case
 
-Teams keep the database password in a protected file or a secret store, not in the compose file and not in a variable listing. The same idea in Kubernetes is the Secret object mounted as a file ([doc 11 section 3](11%20config%20secrets%20and%20storage_1.md#3-secrets-encoded-is-not-encrypted)), and the Docker side of it, including what not to do with `ENV` and `ARG`, is in [doc 05 section 5](05%20docker%20security%20and%20production_2.md#5-secrets-what-not-to-do-and-what-to-do).
+Teams keep the database password in a protected file or a secret store, not in the compose file and not in a variable listing. The same idea in Kubernetes is the Secret object mounted as a file ([doc 16 section 3](16%20config%20secrets%20and%20storage_1.md#3-secrets-encoded-is-not-encrypted)), and the Docker side of it, including what not to do with `ENV` and `ARG`, is in [doc 05 section 5](05%20docker%20security%20and%20production_2.md#5-secrets-what-not-to-do-and-what-to-do).
 
 ### Technical deep dive — proven for real
 
@@ -179,7 +179,7 @@ volume /var/lib/docker/volumes/d04-secrets_dbdata/_data -> /var/lib/postgresql/d
 
 One more caveat from this experiment: with the stand-in image, the bridge exports `POSTGRES_PASSWORD` into the database process's own environment (the stand-in's entry script reads it from there), so inside **that process** the variable exists. I did not read it back (the attempt to read `/proc/1/environ` ended in `Permission denied`), so this is from reading the script, not from a measurement. It is a limit of the stand-in. The `*_FILE` convention of the real image avoids it, and doc 05's entry script turns `NAME_FILE` variables into plain variables for the Accounts API in the same way ([doc 05 section 9](05%20docker%20security%20and%20production_4.md#9-the-hardened-accounts-api-image-and-compose-file)).
 
-**4. Secrets and git.** The real rule is the one in the `.gitignore`: nothing real goes into the repository. The made-up `.example` files are committed; the real file is created on the server (or injected by the pipeline, [doc 15 section 8](15%20the%20jenkinsfile_3.md#8-credentials-in-a-pipeline-and-how-jenkins-hides-them)) with permissions that only the deploy user can read.
+**4. Secrets and git.** The real rule is the one in the `.gitignore`: nothing real goes into the repository. The made-up `.example` files are committed; the real file is created on the server (or injected by the pipeline, [doc 22 section 8](22%20the%20jenkinsfile_3.md#8-credentials-in-a-pipeline-and-how-jenkins-hides-them)) with permissions that only the deploy user can read.
 
 ### Connecting back
 
@@ -261,7 +261,7 @@ A driving school's practice car has a second set of pedals on the instructor's s
 
 ### Real-world use case
 
-The same tests run on the developer's laptop and in the Jenkins pipeline ([doc 16 section 5](16%20jenkins%20pipeline%20for%20the%20fastapi%20app_2.md#5-lint-and-the-tests-against-a-postgresql-service-container)), with the same command, so "it passes on my machine" and "it passes in CI" mean the same thing. A pipeline step is just `docker compose --profile test run --rm test` and a check of the exit code.
+The same tests run on the developer's laptop and in the Jenkins pipeline ([doc 24 section 5](24%20jenkins%20pipeline%20for%20the%20fastapi%20app_2.md#5-lint-and-the-tests-against-a-postgresql-service-container)), with the same command, so "it passes on my machine" and "it passes in CI" mean the same thing. A pipeline step is just `docker compose --profile test run --rm test` and a check of the exit code.
 
 ### Technical deep dive — proven for real
 
@@ -423,7 +423,7 @@ user: fixtureuser
 
 **How to read this output:** the first query lists the databases of the server: `accounts` (the real one), `fastapi_demo_test` and the default `postgres`. The next query shows the real data: `account: Asha Rao 250` and `user: ani`. After the test run **as designed** (`24 passed`), the same query shows the same two rows: the tests emptied `fastapi_demo_test`, not `accounts`. Then, with `-e DATABASE_URL=...@db:5432/accounts`, the tests also pass (`24 passed`; passing says nothing about safety), but the query afterwards shows **`account: Asha 20` and `user: fixtureuser`**: the real rows are gone, replaced by whatever the **last test** left behind. This is a real result of this run, on throwaway data. **Tests that truncate tables must always point at their own database.**
 
-**6. What was not run.** The real `Dockerfile` (with `FROM python:3.13-slim` and a plain `pip install`) was not built here, because the base image cannot be pulled. It has the same structure and the same `COPY --from` lines; only the base and the two `pip` lines differ (see the comments in `Dockerfile.offline`). The same suite also passes in doc 16's pipeline stage ([doc 16 section 5](16%20jenkins%20pipeline%20for%20the%20fastapi%20app_2.md#5-lint-and-the-tests-against-a-postgresql-service-container)).
+**6. What was not run.** The real `Dockerfile` (with `FROM python:3.13-slim` and a plain `pip install`) was not built here, because the base image cannot be pulled. It has the same structure and the same `COPY --from` lines; only the base and the two `pip` lines differ (see the comments in `Dockerfile.offline`). The same suite also passes in doc 24's pipeline stage ([doc 24 section 5](24%20jenkins%20pipeline%20for%20the%20fastapi%20app_2.md#5-lint-and-the-tests-against-a-postgresql-service-container)).
 
 ### Connecting back
 

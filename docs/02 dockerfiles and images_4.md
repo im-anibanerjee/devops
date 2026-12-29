@@ -138,7 +138,7 @@ The boxed meal kit. The recipe card is the Dockerfile; the box contains the exac
 
 ### Real-world use case
 
-The same Dockerfile is used on a developer's laptop, in the build pipeline (doc 14 onward), and by the platform that runs it in production (doc 08 onward). The people who run it need not know Python or FastAPI: they know `docker run`.
+The same Dockerfile is used on a developer's laptop, in the build pipeline (doc 21 onward), and by the platform that runs it in production (doc 10 onward). The people who run it need not know Python or FastAPI: they know `docker run`.
 
 ### Technical deep dive — proven for real
 

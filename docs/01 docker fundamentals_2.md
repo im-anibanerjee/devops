@@ -30,7 +30,7 @@ A restaurant. You (the customer) give your order to the waiter (the `docker` com
 
 ### Real-world use case
 
-This split matters in practice. Kubernetes (docs 08 to 13) does not need the whole Docker program: it talks to `containerd` directly, because starting containers is `containerd`'s job. And because the shim, not the daemon, stays beside each container, a container's process is not a child of the daemon. That design is what lets Docker offer a "live restore" setting, under which containers keep running while the daemon restarts (for an upgrade, say). That setting was not tried here.
+This split matters in practice. Kubernetes (docs 10 to 19) does not need the whole Docker program: it talks to `containerd` directly, because starting containers is `containerd`'s job. And because the shim, not the daemon, stays beside each container, a container's process is not a child of the daemon. That design is what lets Docker offer a "live restore" setting, under which containers keep running while the daemon restarts (for an upgrade, say). That setting was not tried here.
 
 ### Technical deep dive — proven for real
 
@@ -319,7 +319,7 @@ docker tag app-one:1 YOURNAME/app-one:2.0.1        # give it a name that starts 
 docker push YOURNAME/app-one:2.0.1                 # upload it
 ```
 
-**What each command does:** `docker pull` downloads an image and its layers (and skips layers you already have, which is the layer sharing of [section 6](#6-images-and-layers-what-an-image-is-made-of) at work). `docker images python` lists what you now have, in the same table shape as the real `docker images` output in item 2 above. `docker login` stores your credentials so that `push` is allowed. `docker tag` renames for upload: a push goes to the registry named by the image's name, and on Docker Hub the namespace must be your own user name (item 2 shows `docker tag` for real). `docker push` uploads only the layers the registry does not already have. Doc 17 (Artifactory) covers a registry you run inside a company.
+**What each command does:** `docker pull` downloads an image and its layers (and skips layers you already have, which is the layer sharing of [section 6](#6-images-and-layers-what-an-image-is-made-of) at work). `docker images python` lists what you now have, in the same table shape as the real `docker images` output in item 2 above. `docker login` stores your credentials so that `push` is allowed. `docker tag` renames for upload: a push goes to the registry named by the image's name, and on Docker Hub the namespace must be your own user name (item 2 shows `docker tag` for real). `docker push` uploads only the layers the registry does not already have. Doc 26 (Artifactory) covers a registry you run inside a company.
 
 **5a. `docker pull`: sample from Docker's documentation, not run here.** The source is the [docker image pull reference](https://docs.docker.com/reference/cli/docker/image/pull/), which pulls `debian`:
 

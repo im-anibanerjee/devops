@@ -94,7 +94,7 @@ Flat-pack furniture instructions. Step 1: unpack the base board. Step 2: attach 
 
 ### Real-world use case
 
-A team does not pass around a 250 MB image file. It keeps a few-hundred-byte Dockerfile in the code repository, and the build pipeline (doc 14 onward) runs `docker build` on every change. The Dockerfile is also documentation: reading it tells you exactly which Python, which packages and which command the production container uses.
+A team does not pass around a 250 MB image file. It keeps a few-hundred-byte Dockerfile in the code repository, and the build pipeline (doc 21 onward) runs `docker build` on every change. The Dockerfile is also documentation: reading it tells you exactly which Python, which packages and which command the production container uses.
 
 ### Technical deep dive — proven for real
 

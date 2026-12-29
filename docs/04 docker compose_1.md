@@ -38,7 +38,7 @@ A restaurant that used to hand every waiter a long handwritten list ("put the ta
 
 ### Real-world use case
 
-Most small teams run their development setup and their test pipeline with a compose file in the code repository: a new colleague clones the repository, copies `.env.example` to `.env`, runs `docker compose up`, and has the app, the database and the tools running in a minute. The same file is the starting point of a small production setup on one server. Doc 16 ([doc 16 section 5](16%20jenkins%20pipeline%20for%20the%20fastapi%20app_2.md#5-lint-and-the-tests-against-a-postgresql-service-container)) runs the same tests inside the pipeline, and doc 13 ([doc 13 section 2](13%20kubernetes%20for%20the%20fastapi%20app_1.md#2-the-manifests-for-the-accounts-api-and-postgresql-line-by-line)) shows the Kubernetes version of this stack.
+Most small teams run their development setup and their test pipeline with a compose file in the code repository: a new colleague clones the repository, copies `.env.example` to `.env`, runs `docker compose up`, and has the app, the database and the tools running in a minute. The same file is the starting point of a small production setup on one server. Doc 24 ([doc 24 section 5](24%20jenkins%20pipeline%20for%20the%20fastapi%20app_2.md#5-lint-and-the-tests-against-a-postgresql-service-container)) runs the same tests inside the pipeline, and doc 19 ([doc 19 section 2](19%20kubernetes%20for%20the%20fastapi%20app_1.md#2-the-manifests-for-the-accounts-api-and-postgresql-line-by-line)) shows the Kubernetes version of this stack.
 
 ### Technical deep dive — proven for real
 
@@ -81,7 +81,7 @@ devops/
 
 **2. What is not in the folder.** The application code (the `app/` folder), its `requirements.txt` and the tests are not copied into the devops repository: the compose file points at them with variables (`APP_CTX`, `TESTS_CTX` in `.env`). The `.env` file itself is not in the repository either, because it holds the real settings of one machine; `.env.example` is its template. This is the standard split and [section 6](04%20docker%20compose_3.md#6-environment-variables-env-files-and-which-value-wins) shows why.
 
-**3. The init script is shared.** The same `init_db.py` is also kept in `shared/accounts-ctx/` of the workspace because docs 13 and 16 need it too. It is explained in [section 4](04%20docker%20compose_2.md#4-the-accounts-api-with-postgresql-line-by-line) and [section 5](04%20docker%20compose_3.md#5-depends_on-health-checks-and-the-first-start-problem).
+**3. The init script is shared.** The same `init_db.py` is also kept in `shared/accounts-ctx/` of the workspace because docs 19 and 24 need it too. It is explained in [section 4](04%20docker%20compose_2.md#4-the-accounts-api-with-postgresql-line-by-line) and [section 5](04%20docker%20compose_3.md#5-depends_on-health-checks-and-the-first-start-problem).
 
 ### Connecting back
 
@@ -154,7 +154,7 @@ d04-m-db    Up 7 seconds
 
 [section 4](04%20docker%20compose_2.md#4-the-accounts-api-with-postgresql-line-by-line) shows the file and reads it line by line.
 
-**4. What Compose is, and is not.** Compose is a tool that reads the file and calls the **same Docker engine** you already use, with the same commands underneath. It does not add a new runtime. It is meant for **one machine**: development, tests, small setups. Running many copies across many machines, replacing failed machines and rolling out updates is the job of Kubernetes ([doc 08](08%20kubernetes%20fundamentals_1.md#2-why-kubernetes-what-docker-alone-cannot-do)); [doc 13](13%20kubernetes%20for%20the%20fastapi%20app_1.md#2-the-manifests-for-the-accounts-api-and-postgresql-line-by-line) shows this same stack as Kubernetes objects.
+**4. What Compose is, and is not.** Compose is a tool that reads the file and calls the **same Docker engine** you already use, with the same commands underneath. It does not add a new runtime. It is meant for **one machine**: development, tests, small setups. Running many copies across many machines, replacing failed machines and rolling out updates is the job of Kubernetes ([doc 10](10%20kubernetes%20fundamentals_1.md#2-why-kubernetes-what-docker-alone-cannot-do)); [doc 19](19%20kubernetes%20for%20the%20fastapi%20app_1.md#2-the-manifests-for-the-accounts-api-and-postgresql-line-by-line) shows this same stack as Kubernetes objects.
 
 ### Connecting back
 
@@ -212,7 +212,7 @@ When a developer changes a port, adds a service (a cache, a mail catcher) or cha
 | `logging` | the log driver and its size limits | [section 10](04%20docker%20compose_5.md#10-development-against-production-override-files) |
 | `secrets`, `configs` | give this service a secret or a config file | [section 7](04%20docker%20compose_4.md#7-secrets-what-docker-inspect-leaks-and-compose-secrets) |
 
-**`configs`** are the cousin of secrets for files that are not secret (a settings file, an nginx configuration): Compose mounts the file read-only into the container, at `/` followed by the name by default. The Accounts stack has no such file, so `configs` was not run here; the Kubernetes equivalent is the ConfigMap ([doc 11](11%20config%20secrets%20and%20storage_1.md#2-configmaps-environment-variables-against-mounted-files)).
+**`configs`** are the cousin of secrets for files that are not secret (a settings file, an nginx configuration): Compose mounts the file read-only into the container, at `/` followed by the name by default. The Accounts stack has no such file, so `configs` was not run here; the Kubernetes equivalent is the ConfigMap ([doc 16](16%20config%20secrets%20and%20storage_1.md#2-configmaps-environment-variables-against-mounted-files)).
 
 **4. A small file, line by line.** Before the real stack, this is the smallest useful file: the database alone, with a volume. It was not saved in the folder; it only shows the shape.
 
@@ -270,7 +270,7 @@ services:
 
 **6. The default network and finding services by name.** Compose creates a user-defined bridge network for the project (here the explicitly named `backend`), and every service on it can reach every other by its **service name**: the API reaches the database at `db:5432`. This is the name lookup of [doc 03 section 4](03%20docker%20networking%20and%20volumes_2.md#4-user-defined-networks-and-finding-containers-by-name) (the embedded DNS of a user-defined network), only automatic: the service name is the name, and the service name does not change when the container is replaced. The default bridge of doc 03 never gives this; Compose never uses it. If a file names no network at all, Compose still creates one called `<project>_default`.
 
-**7. `image` against `build`.** A service says either `image:` (use an image that already exists or pull it) or `build:` (build it from a Dockerfile and use the result). With both, `build` makes the image and `image` names it. This doc's stack uses `image: accounts-api:1.0` for the long-running services (the image is built once, [doc 02 section 10](02%20dockerfiles%20and%20images_4.md#10-the-dockerfile-for-the-fastapi-app-line-by-line), and in real life pushed to a registry, [doc 18](18%20artifactory%20with%20docker%20pip%20and%20jenkins_1.md#2-docker-login-tag-push-and-pull-against-artifactory)) and `build:` only for the test image ([section 9](04%20docker%20compose_4.md#9-running-the-test-suite-inside-a-container)).
+**7. `image` against `build`.** A service says either `image:` (use an image that already exists or pull it) or `build:` (build it from a Dockerfile and use the result). With both, `build` makes the image and `image` names it. This doc's stack uses `image: accounts-api:1.0` for the long-running services (the image is built once, [doc 02 section 10](02%20dockerfiles%20and%20images_4.md#10-the-dockerfile-for-the-fastapi-app-line-by-line), and in real life pushed to a registry, [doc 27](27%20artifactory%20with%20docker%20pip%20and%20jenkins_1.md#2-docker-login-tag-push-and-pull-against-artifactory)) and `build:` only for the test image ([section 9](04%20docker%20compose_4.md#9-running-the-test-suite-inside-a-container)).
 
 ### Connecting back
 

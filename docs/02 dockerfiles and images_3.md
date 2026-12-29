@@ -29,7 +29,7 @@ Baking a layered cake in a bakery that keeps finished layers in the fridge. Toda
 
 ### Real-world use case
 
-A team runs the build on every commit. Python packages take minutes to install and change maybe once a week; code changes dozens of times a day. With the good order, the thousand builds between two package changes each take a few seconds, and only the build after a package change pays the full price. With the bad order every build pays it. The build servers in the pipeline (doc 14 onward) also keep a cache, so the same rule saves their time and money.
+A team runs the build on every commit. Python packages take minutes to install and change maybe once a week; code changes dozens of times a day. With the good order, the thousand builds between two package changes each take a few seconds, and only the build after a package change pays the full price. With the bad order every build pays it. The build servers in the pipeline (doc 21 onward) also keep a cache, so the same rule saves their time and money.
 
 ### Technical deep dive — proven for real
 

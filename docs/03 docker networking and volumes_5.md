@@ -28,7 +28,7 @@ A building where keys are cut for numbered doors. The door says "room 999" and t
 
 ### Real-world use case
 
-This is the cause of a large share of "it works as root but not in production" problems: a database that will not start on a bind-mounted folder, an app that cannot write its upload folder or its log file once the image is hardened to run as a non-root user (doc 05, [section 1](05%20docker%20security%20and%20production_1.md#2-running-as-a-non-root-user)), or a Kubernetes Pod whose volume is owned by someone else. In Kubernetes the fix is expressed as a setting on the Pod's security context (doc 05 [section 9](05%20docker%20security%20and%20production_4.md#9-the-hardened-accounts-api-image-and-compose-file) lists them), and doc 11 ([section 4](11%20config%20secrets%20and%20storage_2.md#4-volumes-emptydir-hostpath-and-what-each-one-survives)) covers the volumes. The reasoning is the same as here.
+This is the cause of a large share of "it works as root but not in production" problems: a database that will not start on a bind-mounted folder, an app that cannot write its upload folder or its log file once the image is hardened to run as a non-root user (doc 05, [section 1](05%20docker%20security%20and%20production_1.md#2-running-as-a-non-root-user)), or a Kubernetes Pod whose volume is owned by someone else. In Kubernetes the fix is expressed as a setting on the Pod's security context (doc 05 [section 9](05%20docker%20security%20and%20production_4.md#9-the-hardened-accounts-api-image-and-compose-file) lists them), and doc 16 ([section 4](16%20config%20secrets%20and%20storage_2.md#4-volumes-emptydir-hostpath-and-what-each-one-survives)) covers the volumes. The reasoning is the same as here.
 
 ### Technical deep dive — proven for real
 
@@ -180,7 +180,7 @@ $ docker exec d03-api-u2 cat /data/transfer_audit.log
 | the app writes where it should not | make the app write to a configured folder that is a volume | partly (point 4 uses `-w`) |
 | the host uses SELinux | add the `:z` or `:Z` label to the mount | not run |
 | you want container root to be an ordinary user on the host | user namespaces, or rootless Docker | not run |
-| Kubernetes | `securityContext` with `runAsUser` and `fsGroup` | not run, see doc 05 and doc 11 |
+| Kubernetes | `securityContext` with `runAsUser` and `fsGroup` | not run, see doc 05 and doc 16 |
 
 Never fix a permission problem by making a folder world-writable (`chmod 777`): it works, and it also lets every other program on the machine write there.
 
@@ -354,7 +354,7 @@ When your result differs from a tutorial, the first question is "what exactly wa
 
 **4. Read in documentation, not run.** (a) The default behaviour of `docker volume prune` (only unused anonymous volumes, and named ones with `--all`): https://docs.docker.com/reference/cli/docker/volume/prune/. (b) That the official `postgres:16` image declares `VOLUME /var/lib/postgresql/data`: https://github.com/docker-library/postgres/blob/master/16/bookworm/Dockerfile. These two statements are not labelled samples of output; they are facts read from the pages, and the doc says each time they were not run.
 
-**5. Not run at all, and said so where it appears.** Docker Desktop (macOS, Windows) and rootless Docker; `-P` (doc 02 ran it, and the random ports are outside this doc's port range); published UDP ports; the effect of host firewall tools on published ports; the `--link` option; `--stop-timeout`; restoring a `pg_dump` file; volume drivers (NFS, cloud disks); SELinux labels `:z` and `:Z`; user-namespace remapping; Kubernetes (docs 08 to 13); and a Compose version of the layout (doc 04). No `ip` command was available, and no documentation sample output was used in this doc.
+**5. Not run at all, and said so where it appears.** Docker Desktop (macOS, Windows) and rootless Docker; `-P` (doc 02 ran it, and the random ports are outside this doc's port range); published UDP ports; the effect of host firewall tools on published ports; the `--link` option; `--stop-timeout`; restoring a `pg_dump` file; volume drivers (NFS, cloud disks); SELinux labels `:z` and `:Z`; user-namespace remapping; Kubernetes (docs 10 to 19); and a Compose version of the layout (doc 04). No `ip` command was available, and no documentation sample output was used in this doc.
 
 ### Connecting back
 
@@ -406,7 +406,7 @@ Like a driving test: first the questions about the rules (interview questions), 
 7. Show that `tmpfs` is memory only and empty after a restart.
 8. Lose a database by replacing its container, then keep it with a named volume.
 
-Next in the series: doc 04 ([Docker Compose](04%20docker%20compose_1.md)) writes the Accounts API plus database as one file ([section 3](04%20docker%20compose_2.md#4-the-accounts-api-with-postgresql-line-by-line)); doc 05 ([security and production](05%20docker%20security%20and%20production_1.md)) hardens the container; doc 10 ([Services, DNS, Ingress and network policy](10%20services%20and%20ingress_1.md)) is the Kubernetes version of names and walls.
+Next in the series: doc 04 ([Docker Compose](04%20docker%20compose_1.md)) writes the Accounts API plus database as one file ([section 3](04%20docker%20compose_2.md#4-the-accounts-api-with-postgresql-line-by-line)); doc 05 ([security and production](05%20docker%20security%20and%20production_1.md)) hardens the container; doc 14 ([Services, DNS, Ingress and network policy](14%20services%20and%20ingress_1.md)) is the Kubernetes version of names and walls.
 
 ### Connecting back
 

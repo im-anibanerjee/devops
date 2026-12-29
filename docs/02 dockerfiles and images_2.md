@@ -28,7 +28,7 @@ A new employee's welcome pack. `ENV` is the sticky note on the desk with the off
 
 ### Real-world use case
 
-A production image runs as a normal user, not root (so a bug in the app cannot easily damage the machine), carries a `LABEL` with the version and source, uses `ENV` for non-secret defaults such as `PYTHONUNBUFFERED=1`, and defines a `HEALTHCHECK` so the platform that runs it (doc 05, doc 08) can tell the difference between a container that is running and a container that is working.
+A production image runs as a normal user, not root (so a bug in the app cannot easily damage the machine), carries a `LABEL` with the version and source, uses `ENV` for non-secret defaults such as `PYTHONUNBUFFERED=1`, and defines a `HEALTHCHECK` so the platform that runs it (doc 05, doc 10) can tell the difference between a container that is running and a container that is working.
 
 ### Technical deep dive — proven for real
 
@@ -236,7 +236,7 @@ h1        Up 18 seconds (unhealthy)
 - Start: the status goes `starting`, `starting`, `starting`, then `healthy` at second 4: the first successful test turned it from starting to healthy. `docker ps` shows it as `Up 6 seconds (healthy)`.
 - After the freeze: the status stays `healthy` at first (a test has not failed yet). At second 5 `failing-streak=1`: one test failed (it waited 1 second for the page, got nothing). At second 9 the streak reaches 2, which equals `--retries=2`, and the status becomes `unhealthy`.
 - The test results list `exit=0 exit=0 exit=1 exit=1 exit=1`: two successful tests from before the freeze, then three failures. Docker keeps the last five results.
-- The most important line is the last one: after being declared unhealthy, `docker ps` still shows `Up 18 seconds (unhealthy)`. **Docker plain does not restart or kill an unhealthy container**; it only records the status. Acting on it is the job of whatever runs the container (Compose restart policies in doc 04, Kubernetes probes in doc 11). An earlier attempt, which sent the pause signal to process 1 from inside the container, had no effect, because process 1 of a container ignores signals it has no handler for ([doc 01 section 4](01%20docker%20fundamentals_1.md#4-what-a-container-really-is-a-process-with-a-limited-view-and-a-limited-budget)); that is why the freeze was done from the host. That earlier attempt was not captured.
+- The most important line is the last one: after being declared unhealthy, `docker ps` still shows `Up 18 seconds (unhealthy)`. **Docker plain does not restart or kill an unhealthy container**; it only records the status. Acting on it is the job of whatever runs the container (Compose restart policies in doc 04, Kubernetes probes in doc 12). An earlier attempt, which sent the pause signal to process 1 from inside the container, had no effect, because process 1 of a container ignores signals it has no handler for ([doc 01 section 4](01%20docker%20fundamentals_1.md#4-what-a-container-really-is-a-process-with-a-limited-view-and-a-limited-budget)); that is why the freeze was done from the host. That earlier attempt was not captured.
 
 ### Connecting back
 

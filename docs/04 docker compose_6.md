@@ -133,7 +133,7 @@ Compose questions show up in two shapes: "explain it" (what is `depends_on`, why
 
 **15. The API container is `healthy` but every request returns 500. What do you check first?** Whether the health check really touches what the requests need: here `/docs` does not use the database. Check the API log (`logs api`: `relation does not exist` or connection errors), whether the init job ran (`ps -a`, `logs init`), and the database health. → [section 5](04%20docker%20compose_3.md#5-depends_on-health-checks-and-the-first-start-problem)
 
-**16. What is the Kubernetes equivalent of this stack?** A Deployment and Service for the API, a StatefulSet with a volume for the database, a Job for the table creation, probes instead of health conditions, a Secret instead of the secret file. → [doc 13 section 2](13%20kubernetes%20for%20the%20fastapi%20app_1.md#2-the-manifests-for-the-accounts-api-and-postgresql-line-by-line) and [doc 13 section 7](13%20kubernetes%20for%20the%20fastapi%20app_4.md#7-creating-the-database-tables-with-a-job-before-the-new-version)
+**16. What is the Kubernetes equivalent of this stack?** A Deployment and Service for the API, a StatefulSet with a volume for the database, a Job for the table creation, probes instead of health conditions, a Secret instead of the secret file. → [doc 19 section 2](19%20kubernetes%20for%20the%20fastapi%20app_1.md#2-the-manifests-for-the-accounts-api-and-postgresql-line-by-line) and [doc 19 section 7](19%20kubernetes%20for%20the%20fastapi%20app_4.md#7-creating-the-database-tables-with-a-job-before-the-new-version)
 
 **The practice file.** `practice/04 docker compose.sh` holds eight solved questions, each a few commands, a short note, and the real output printed when it was run. They use small compose files created under `/tmp`:
 
@@ -148,7 +148,7 @@ Compose questions show up in two shapes: "explain it" (what is `depends_on`, why
 | 7 | a profile service | `config --services`, `--profile`, `run` | [section 8](04%20docker%20compose_4.md#8-profiles-services-that-only-start-when-asked) |
 | 8 | environment variable against compose secret | what `docker inspect` shows | [section 7](04%20docker%20compose_4.md#7-secrets-what-docker-inspect-leaks-and-compose-secrets) |
 
-The file's header says which stand-in images to replace on your own machine (`python:3.13-slim` for `pybase:2`, `postgres:16` for `pgbase:1`, and that `pull_policy: never` is only for the workspace). Doc 05 continues with the hardening of this stack ([doc 05 section 9](05%20docker%20security%20and%20production_4.md#9-the-hardened-accounts-api-image-and-compose-file)), and doc 07 uses Compose for a set of four small services ([doc 07 section 8](07%20microservices%20in%20practice_5.md#8-packaging-the-services-as-containers-and-running-them-with-compose)).
+The file's header says which stand-in images to replace on your own machine (`python:3.13-slim` for `pybase:2`, `postgres:16` for `pgbase:1`, and that `pull_policy: never` is only for the workspace). Doc 05 continues with the hardening of this stack ([doc 05 section 9](05%20docker%20security%20and%20production_4.md#9-the-hardened-accounts-api-image-and-compose-file)), and doc 08 uses Compose for a set of four small services ([doc 08 section 8](08%20microservices%20in%20practice_5.md#8-packaging-the-services-as-containers-and-running-them-with-compose)).
 
 ### Connecting back
 
